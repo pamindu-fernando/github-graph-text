@@ -301,24 +301,31 @@ if (CLI.paints && CLI.paints.length > 0) {
   PAINTS = [{ year: TEXT_YEAR, text: TEXT }];
 }
 
+function parsePatternCells(data) {
+  const cells = {};
+  if (Array.isArray(data.cells)) {
+    for (const c of data.cells) {
+      if (c && c.date && c.level) cells[c.date] = Math.max(1, Math.min(4, parseInt(c.level, 10)));
+    }
+  } else if (data.cells && typeof data.cells === 'object') {
+    for (const [date, level] of Object.entries(data.cells)) {
+      const lv = parseInt(level, 10);
+      if (lv > 0) cells[date] = Math.max(1, Math.min(4, lv));
+    }
+  }
+  return cells;
+}
+
 if (CLI.patternFiles && CLI.patternFiles.length > 0) {
   for (const pf of CLI.patternFiles) {
     const raw = fs.readFileSync(pf, 'utf8');
     const data = JSON.parse(raw);
-    const year = parseInt(data.year, 10);
-    if (!Number.isInteger(year)) throw new Error(`Pattern file ${pf} missing integer "year"`);
-    const cells = {};
-    if (Array.isArray(data.cells)) {
-      for (const c of data.cells) {
-        if (c && c.date && c.level) cells[c.date] = Math.max(1, Math.min(4, parseInt(c.level, 10)));
-      }
-    } else if (data.cells && typeof data.cells === 'object') {
-      for (const [date, level] of Object.entries(data.cells)) {
-        const lv = parseInt(level, 10);
-        if (lv > 0) cells[date] = Math.max(1, Math.min(4, lv));
-      }
+    const entries = Array.isArray(data.paints) ? data.paints : [data];
+    for (const entry of entries) {
+      const year = parseInt(entry.year, 10);
+      if (!Number.isInteger(year)) throw new Error(`Pattern file ${pf} missing integer "year"`);
+      PAINTS.push({ year, text: entry.text || '(pattern)', patternCells: parsePatternCells(entry) });
     }
-    PAINTS.push({ year, text: data.text || '(pattern)', patternCells: cells });
   }
 }
 

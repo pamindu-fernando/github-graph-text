@@ -28,16 +28,17 @@ node generate.js --text "HELLO" --year 2024 --name "Your Name" --email "you@exam
 
 ## Preview UI
 
-Open `preview_UI.html` in a browser to preview or manually paint a contribution grid.
+Open `preview.html` (or `preview_UI.html`) in a browser to preview or manually paint contribution grids.
 
-- Type text, pick year/font, and click **Apply Text** (or **Preview**)
+- Type text, pick year/font, and click **Apply Text**
+- **Add Year** to paint multiple years; click a year tab to switch, double-click to remove
 - Manually paint/erase cells with different green levels (click and drag)
-- Use **Clear** to reset the grid
-- **Download pattern.json** or copy the generated pattern/code from the "Generated code" panel
+- **Clear** resets the active year, **Download pattern.json** exports all painted years
+- The "Generated code" panel shows pattern JSON and `generate.js` commands
 
 ### Pattern file format
 
-Manual UI paintings can be saved as `pattern.json` and used by `generate.js`:
+Single year:
 
 ```json
 {
@@ -46,6 +47,17 @@ Manual UI paintings can be saved as `pattern.json` and used by `generate.js`:
     "2024-01-01": 4,
     "2024-01-02": 2
   }
+}
+```
+
+Multiple years:
+
+```json
+{
+  "paints": [
+    { "year": 2024, "cells": { "2024-01-01": 4 } },
+    { "year": 2023, "cells": { "2023-01-02": 3 } }
+  ]
 }
 ```
 
