@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contribution Graph Preview</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --muted: #8b949e;
+      --empty: #161b22;
+      --cell-border: #1f242c;
+      --green-1: #0e4429;
+      --green-2: #006d32;
+      --green-3: #26a641;
+      --green-4: #39d353;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    p.sub { margin: 0 0 20px; color: var(--muted); }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    input, select, button {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0d1117;
+      color: var(--text);
+      font-size: 14px;
+    }
+    button {
+      cursor: pointer;
+      background: #238636;
+      border-color: #238636;
+      font-weight: 600;
+    }
+    button:hover { background: #2ea043; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+      overflow-x: auto;
+    }
+    .meta { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+    .grid {
+      display: inline-grid;
+      grid-template-columns: 36px repeat(53, 14px);
+      gap: 3px;
+      align-items: center;
+    }
+    .day-label { font-size: 11px; color: var(--muted); height: 14px; line-height: 14px; }
+    .cell {
+      width: 14px;
+      height: 14px;
+      border-radius: 2px;
+      background: var(--empty);
+      outline: 1px solid var(--cell-border);
+    }
+    .cell.out { background: transparent; outline: none; }
+    .cell.l1 { background: var(--green-1); outline-color: var(--green-1); }
+    .cell.l4 { background: var(--green-4); outline-color: var(--green-4); }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .legend .cell { width: 12px; height: 12px; }
+    .error { color: #f85149; font-size: 13px; margin-top: 8px; white-space: pre-wrap; }
+    .cmd {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 13px;
+      overflow-x: auto;
+      white-space: pre;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Contribution Graph Preview</h1>
+    <p class="sub">Preview how text will appear on a GitHub-style contribution grid before generating commits.</p>
+
+    <div class="controls">
+      <div>
+        <label for="text">Text</label>
+        <input id="text" value="TEKHA" maxlength="20">
+      </div>
+      <div>
+        <label for="year">Year</label>
+        <input id="year" type="number" value="2024" min="2000" max="2100">
+      </div>
+      <div>
+        <label for="font">Font</label>
+        <select id="font">
+          <option value="block">block</option>
+          <option value="simple" selected>simple</option>
+          <option value="bold">bold</option>
+        </select>
+      </div>
+      <div>
+        <label>&nbsp;</label>
+        <button id="render">Preview</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="meta" id="meta"></div>
+      <div id="grid" class="grid"></div>
+      <div class="legend">
+        <span>Less</span>
+        <div class="cell"></div>
+        <div class="cell l1"></div>
+        <div class="cell l4"></div>
+        <span>More</span>
+      </div>
+      <div id="error" class="error"></div>
+    </div>
+
+    <div class="panel">
+      <div class="meta">Generate command</div>
+      <div id="cmd" class="cmd"></div>
+    </div>
+  </div>
+
+  <script>
+    const FONTS = {
+      block: {
+        A:[".#.","#.#","###","#.#","#.#"], B:["##.","#.#","##.","#.#","##."], C:[".##","#..","#..","#..",".##"],
+        D:["##.","#.#","#.#","#.#","##."], E:["###","#..","##.","#..","###"], F:["###","#..","##.","#..","#.."],
+        G:[".##","#..","#.#","#.#",".##"], H:["#.#","#.#","###","#.#","#.#"], I:["###",".#.",".#.",".#.","###"],
+        J:["..#","..#","..#","#.#",".#."], K:["#.#","#.#","##.","#.#","#.#"], L:["#..","#..","#..","#..","###"],
+        M:["#...#","##.##","#.#.#","#...#","#...#"], N:["#..#","##.#","#.##","#..#","#..#"], O:[".##.","#..#","#..#","#..#",".##."],
+        P:["##.","#.#","##.","#..","#.."], Q:[".##.","#..#","#..#","#.##",".###"], R:["##.","#.#","##.","#.#","#.#"],
+        S:[".##","#..",".#.","..#","##."], T:["###",".#.",".#.",".#.",".#."], U:["#.#","#.#","#.#","#.#",".##"],
+        V:["#...#","#...#",".#.#.",".#.#.","..#.."], W:["#...#","#...#","#.#.#","##.##","#...#"], X:["#.#","#.#",".#.","#.#","#.#"],
+        Y:["#.#","#.#",".#.",".#.",".#."], Z:["###","..#",".#.","#..","###"],
+        a:["...",".##","#.#","#.#",".##"], b:["#..","#..","##.","#.#","##."], c:["...",".##","#..","#..",".##"],
+        d:["..#","..#",".##","#.#",".##"], e:["...",".##","###","#..",".##"], f:["..#",".#.","###",".#.",".#."],
+        g:[".##","#.#",".##","..#","##."], h:["#..","#..","##.","#.#","#.#"], i:[".#.","...",".#.",".#.",".#."],
+        j:["..#","...","..#","..#","##."], k:["#..","#.#","##.","#.#","#.#"], l:["##.",".#.",".#.",".#.","###"],
+        m:[".....","##.#.","#.#.#","#.#.#","#.#.#"], n:["...","##.","#.#","#.#","#.#"], o:["...",".#.","#.#","#.#",".#."],
+        p:["##.","#.#","##.","#..","#.."], q:[".##","#.#",".##","..#","..#"], r:["...","#.#","##.","#..","#.."],
+        s:["...",".##","##.","..#","##."], t:[".#.","###",".#.",".#.",".##"], u:["...","#.#","#.#","#.#",".##"],
+        v:["...","#.#","#.#","#.#",".#."], w:[".....","#...#","#.#.#","#.#.#",".#.#."], x:["...","#.#",".#.",".#.","#.#"],
+        y:["#.#","#.#",".##","..#",".#."], z:["...","###","..#","#..","###"],
+        "0":[".##.","#..#","#.##","##.#",".##."], "1":[".#.","##.",".#.",".#.","###"], "2":["##.","..#",".#.","#..","###"],
+        "3":["##.","..#",".#.","..#","##."], "4":["#.#","#.#","###","..#","..#"], "5":["###","#..","##.","..#","##."],
+        "6":[".##","#..","##.","#.#",".##"], "7":["###","..#",".#.",".#.",".#."], "8":[".##.","#..#",".##.","#..#",".##."],
+        "9":[".##","#.#",".##","..#","##."], " ":["..","..","..","..",".."],
+        ".":["...","...","...","...",".#."], ",":["...","...","...",".#.","#.."], "!":[".#.",".#.",".#.","...",".#."],
+        "?":["##.","..#",".#.","...",".#."], "-":["...","...","###","...","..."], "_":["...","...","...","...","###"],
+        ":":["...",".#.","...",".#.","..."], "/":["..#","..#",".#.","#..","#.."]
+      },
+      simple: {
+        A:[".#.","#.#","###","#.#","#.#"], B:["##.","#.#","##.","#.#","##."], C:["###","#..","#..","#..","###"],
+        D:["##.","#.#","#.#","#.#","##."], E:["###","#..","###","#..","###"], F:["###","#..","###","#..","#.."],
+        G:["###","#..","#.#","#.#","###"], H:["#.#","#.#","###","#.#","#.#"], I:["###",".#.",".#.",".#.","###"],
+        J:["###","..#","..#","#.#","###"], K:["#.#","#.#","##.","#.#","#.#"], L:["#..","#..","#..","#..","###"],
+        M:["#.#","###","###","#.#","#.#"], N:["###","#.#","#.#","#.#","#.#"], O:["###","#.#","#.#","#.#","###"],
+        P:["###","#.#","###","#..","#.."], Q:["###","#.#","#.#","###","..#"], R:["###","#.#","##.","#.#","#.#"],
+        S:["###","#..","###","..#","###"], T:["###",".#.",".#.",".#.",".#."], U:["#.#","#.#","#.#","#.#","###"],
+        V:["#.#","#.#","#.#","#.#",".#."], W:["#.#","#.#","###","###","#.#"], X:["#.#","#.#",".#.","#.#","#.#"],
+        Y:["#.#","#.#","###",".#.",".#."], Z:["###","..#",".#.","#..","###"],
+        "0":["###","#.#","#.#","#.#","###"], "1":["##.",".#.",".#.",".#.","###"], "2":["###","..#","###","#..","###"],
+        "3":["###","..#","###","..#","###"], "4":["#.#","#.#","###","..#","..#"], "5":["###","#..","###","..#","###"],
+        "6":["###","#..","###","#.#","###"], "7":["###","..#","..#","..#","..#"], "8":["###","#.#","###","#.#","###"],
+        "9":["###","#.#","###","..#","###"], " ":["..","..","..","..",".."],
+        ".":["...","...","...","...","#.."], "!":["#..","#..","#..","...","#.."], "?":["###","..#",".#.","...",".#."],
+        "-":["...","...","###","...","..."], "_":["...","...","...","...","###"]
+      },
+      bold: {
+        A:[".##.","#..#","####","#..#","#..#"], B:["###.","#..#","###.","#..#","###."], C:[".###","#...","#...","#...",".###"],
+        D:["###.","#..#","#..#","#..#","###."], E:["####","#...","###.","#...","####"], F:["####","#...","###.","#...","#..."],
+        G:[".###","#...","#.##","#..#",".###"], H:["#..#","#..#","####","#..#","#..#"], I:["###",".#.",".#.",".#.","###"],
+        J:[".###","..#.","..#.","#.#.",".#.."], K:["#..#","#.#.","##..","#.#.","#..#"], L:["#...","#...","#...","#...","####"],
+        M:["#...#","##.##","#.#.#","#...#","#...#"], N:["#..#","##.#","#.##","#..#","#..#"], O:[".##.","#..#","#..#","#..#",".##."],
+        P:["###.","#..#","###.","#...","#..."], Q:[".##.","#..#","#..#","#.##",".###"], R:["###.","#..#","###.","#.#.","#..#"],
+        S:[".###","#...",".##.","...#","###."], T:["####",".##.",".##.",".##.",".##."], U:["#..#","#..#","#..#","#..#",".##."],
+        V:["#...#","#...#",".#.#.",".#.#.","..#.."], W:["#...#","#...#","#.#.#","##.##","#...#"], X:["#..#","#..#",".##.","#..#","#..#"],
+        Y:["#..#","#..#",".##.",".##.",".##."], Z:["####","...#",".##.","#...","####"],
+        "0":[".##.","#..#","#..#","#..#",".##."], "1":[".##.","###.",".##.",".##.","####"], "2":["###.","...#",".##.","#...","####"],
+        "3":["###.","...#",".##.","...#","###."], "4":["#..#","#..#","####","...#","...#"], "5":["####","#...","###.","...#","###."],
+        "6":[".###","#...","###.","#..#",".##."], "7":["####","...#","..#.",".#..",".#.."], "8":[".##.","#..#",".##.","#..#",".##."],
+        "9":[".##.","#..#",".###","...#","###."], " ":["...","...","...","...","..."],
+        ".":["...","...","...","...","##."], "!":["##.","##.","##.","...","##."], "-":["....","....","####","....","...."], "_":["....","....","....","....","####"]
+      }
+    };
+
+    function getGlyph(font, ch) {
+      if (font[ch]) return font[ch];
+      if (font[ch.toUpperCase()]) return font[ch.toUpperCase()];
+      if (font[ch.toLowerCase()]) return font[ch.toLowerCase()];
+      throw new Error(`No glyph for ${JSON.stringify(ch)} in font "${currentFontName()}".`);
+    }
+
+    function renderText(font, text) {
+      const glyphs = [...text].map(ch => getGlyph(font, ch));
+      const rows = Array.from({ length: 5 }, () => '');
+      glyphs.forEach((g, i) => {
+        for (let r = 0; r < 5; r++) rows[r] += g[r];
+        if (i < glyphs.length - 1) for (let r = 0; r < 5; r++) rows[r] += '.';
+      });
+      return rows;
+    }
+
+    function startOfDayUTC(year, month, day) {
+      return new Date(Date.UTC(year, month, day, 12, 0, 0));
+    }
+    function addDays(d, days) {
+      const n = new Date(d.getTime());
+      n.setUTCDate(n.getUTCDate() + days);
+      return n;
+    }
+
+    function getYearGrid(year) {
+      const jan1 = startOfDayUTC(year, 0, 1);
+      const gridStart = addDays(jan1, -jan1.getUTCDay());
+      const cells = [];
+      for (let col = 0; col < 53; col++) {
+        for (let row = 0; row < 7; row++) {
+          const date = addDays(gridStart, col * 7 + row);
+          if (date.getUTCFullYear() !== year) continue;
+          cells.push({ col, row, key: date.toISOString().slice(0, 10) });
+        }
+      }
+      return cells;
+    }
+
+    function getTextCells(year, text, font) {
+      const pattern = renderText(font, text);
+      const startCol = Math.max(0, Math.floor((53 - pattern[0].length) / 2));
+      const startRow = 1;
+      const cells = getYearGrid(year);
+      const painted = new Set();
+      for (let r = 0; r < pattern.length; r++) {
+        for (let c = 0; c < pattern[r].length; c++) {
+          if (pattern[r][c] !== '#') continue;
+          const col = startCol + c;
+          const row = startRow + r;
+          const hit = cells.find(cell => cell.col === col && cell.row === row);
+          if (hit) painted.add(hit.key);
+        }
+      }
+      return { painted, startCol, patternWidth: pattern[0].length, cells };
+    }
+
+    function currentFontName() { return document.getElementById('font').value; }
+
+    function render() {
+      const text = document.getElementById('text').value || ' ';
+      const year = parseInt(document.getElementById('year').value, 10);
+      const fontName = currentFontName();
+      const font = FONTS[fontName];
+      const err = document.getElementById('error');
+      err.textContent = '';
+      try {
+        const { painted, startCol, patternWidth, cells } = getTextCells(year, text, font);
+        const byPos = new Map(cells.map(c => [`${c.col},${c.row}`, c]));
+        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const grid = document.getElementById('grid');
+        grid.innerHTML = '';
+        for (let row = 0; row < 7; row++) {
+          const label = document.createElement('div');
+          label.className = 'day-label';
+          label.textContent = (row % 2 === 1) ? dayNames[row] : '';
+          grid.appendChild(label);
+          for (let col = 0; col < 53; col++) {
+            const cellEl = document.createElement('div');
+            const cell = byPos.get(`${col},${row}`);
+            if (!cell) {
+              cellEl.className = 'cell out';
+            } else if (painted.has(cell.key)) {
+              cellEl.className = 'cell l4';
+              cellEl.title = cell.key + ' (painted)';
+            } else {
+              cellEl.className = 'cell';
+              cellEl.title = cell.key;
+            }
+            grid.appendChild(cellEl);
+          }
+        }
+        document.getElementById('meta').textContent =
+          `${year} · "${text}" · font=${fontName} · startCol=${startCol} · width=${patternWidth} · painted=${painted.size}`;
+        document.getElementById('cmd').textContent =
+          `node generate.js --preview --text "${text.replace(/"/g, '\\"')}" --year ${year} --font ${fontName}\n` +
+          `node generate.js --text "${text.replace(/"/g, '\\"')}" --year ${year} --font ${fontName} --name "Your Name" --email "you@example.com"`;
+      } catch (e) {
+        document.getElementById('grid').innerHTML = '';
+        document.getElementById('meta').textContent = '';
+        document.getElementById('cmd').textContent = '';
+        err.textContent = e.message;
+      }
+    }
+
+    document.getElementById('render').addEventListener('click', render);
+    document.getElementById('text').addEventListener('keydown', (e) => { if (e.key === 'Enter') render(); });
+    render();
+  </script>
+</body>
+</html>
