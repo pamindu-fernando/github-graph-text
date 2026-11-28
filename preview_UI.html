@@ -94,32 +94,16 @@
       font-size: 12px;
     }
     .legend .cell { width: 12px; height: 12px; cursor: default; }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      margin-top: 12px;
-    }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
     .palette { display: flex; gap: 6px; align-items: center; }
-    .swatch {
-      width: 22px; height: 22px; border-radius: 4px; border: 2px solid transparent;
-      cursor: pointer; outline: 1px solid var(--cell-border);
-    }
+    .swatch { width: 22px; height: 22px; border-radius: 4px; border: 2px solid transparent; cursor: pointer; outline: 1px solid var(--cell-border); }
     .swatch.active { border-color: #58a6ff; }
     .swatch.s0 { background: var(--empty); }
     .swatch.s1 { background: var(--green-1); outline-color: var(--green-1); }
     .swatch.s2 { background: var(--green-2); outline-color: var(--green-2); }
     .swatch.s3 { background: var(--green-3); outline-color: var(--green-3); }
     .swatch.s4 { background: var(--green-4); outline-color: var(--green-4); }
-    .tool-btn {
-      width: auto;
-      padding: 6px 10px;
-      font-size: 12px;
-      background: #21262d;
-      border-color: var(--border);
-      font-weight: 500;
-    }
+    .tool-btn { width: auto; padding: 6px 10px; font-size: 12px; background: #21262d; border-color: var(--border); font-weight: 500; }
     .tool-btn:hover { background: #30363d; }
     .error { color: #f85149; font-size: 13px; margin-top: 8px; white-space: pre-wrap; }
     .cmd {
@@ -176,6 +160,7 @@
         </div>
         <button class="tool-btn" id="clearBtn" type="button">Clear</button>
         <button class="tool-btn" id="textBtn" type="button">Apply Text</button>
+        <button class="tool-btn" id="downloadBtn" type="button">Download pattern.json</button>
       </div>
       <div class="legend">
         <span>Less</span>
@@ -190,7 +175,7 @@
     </div>
 
     <div class="panel">
-      <div class="meta">Generate command</div>
+      <div class="meta">Generated code</div>
       <div id="cmd" class="cmd"></div>
     </div>
   </div>
@@ -315,18 +300,10 @@
 
     let paintLevel = 4;
     let isPainting = false;
-    let gridState = Array.from({ length: 7 }, () => Array(53).fill(-1));
+    let gridState = Array.from({ length: 7 }, () => Array(53).fill(-1)); // -1 out, 0-4 level
     let gridCells = Array.from({ length: 7 }, () => Array(53).fill(null));
 
-    function setSwatch(level) {
-      paintLevel = level;
-      document.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', Number(s.dataset.level) === level));
-    }
-
-    function levelClass(level) {
-      if (level <= 0) return 'cell';
-      return 'cell l' + level;
-    }
+    function levelClass(level) { return level <= 0 ? 'cell' : 'cell l' + level; }
 
     function updateMeta(text, year, fontName, extra) {
       let painted = 0;
@@ -335,12 +312,57 @@
         `${year} · "${text}" · font=${fontName} · painted=${painted}${extra ? ' · ' + extra : ''}`;
     }
 
+    function buildPatternObject() {
+      const year = parseInt(document.getElementById('year').value, 10);
+      const cells = {};
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 53; c++) {
+        const lv = gridState[r][c];
+        const el = gridCells[r][c];
+        if (lv > 0 && el && el.title) {
+          const date = el.title.split(' ')[0];
+          cells[date] = lv;
+        }
+      }
+      return { year, cells };
+    }
+
+    function updateCodeOutput(mode) {
+      const year = parseInt(document.getElementById('year').value, 10);
+      const text = document.getElementById('text').value || ' ';
+      const fontName = currentFontName();
+      const pattern = buildPatternObject();
+      const patternJson = JSON.stringify(pattern);
+      const hasPaint = Object.keys(pattern.cells).length > 0;
+
+      if (mode === 'text') {
+        document.getElementById('cmd').textContent =
+          `node generate.js --preview --text "${text.replace(/"/g, '\\"')}" --year ${year} --font ${fontName}\n` +
+          `node generate.js --text "${text.replace(/"/g, '\\"')}" --year ${year} --font ${fontName} --name "Your Name" --email "you@example.com"`;
+        return;
+      }
+
+      // pattern/manual mode
+      const lines = [];
+      if (hasPaint) {
+        lines.push('# 1) Save this as pattern.json');
+        lines.push(patternJson);
+        lines.push('');
+        lines.push('# 2) Preview / generate with generate.js');
+        lines.push(`node generate.js --preview --pattern-file pattern.json`);
+        lines.push(`node generate.js --pattern-file pattern.json --name "Your Name" --email "you@example.com"`);
+      } else {
+        lines.push('Paint cells or click Apply Text to generate code.');
+      }
+      document.getElementById('cmd').textContent = lines.join('\n');
+    }
+
     function paintCell(row, col) {
       if (gridState[row][col] === -1) return;
       gridState[row][col] = paintLevel;
       const el = gridCells[row][col];
       if (el) el.className = levelClass(paintLevel);
-      updateMeta(document.getElementById('text').value, document.getElementById('year').value, currentFontName(), 'manual paint');
+      updateMeta(document.getElementById('text').value, document.getElementById('year').value, currentFontName(), 'manual');
+      updateCodeOutput('pattern');
     }
 
     function buildGrid(year) {
@@ -349,7 +371,6 @@
       gridState = Array.from({ length: 7 }, () => Array(53).fill(-1));
       gridCells = Array.from({ length: 7 }, () => Array(53).fill(null));
       for (const c of cells) gridState[c.row][c.col] = 0;
-
       const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       const grid = document.getElementById('grid');
       grid.innerHTML = '';
@@ -388,17 +409,24 @@
         for (let row = 0; row < 7; row++) {
           for (let col = 0; col < 53; col++) {
             if (gridState[row][col] === -1) continue;
-            const key = gridCells[row][col]?.title;
+            const el = gridCells[row][col];
+            const key = el && el.title;
             if (key && painted.has(key)) {
               gridState[row][col] = 4;
-              gridCells[row][col].className = 'cell l4';
+              el.className = 'cell l4';
             }
           }
         }
         updateMeta(text, year, fontName, `startCol=${startCol}, width=${patternWidth}`);
+        // show both text command and pattern command
+        const pattern = buildPatternObject();
         document.getElementById('cmd').textContent =
+          `# Text command\n` +
           `node generate.js --preview --text "${text.replace(/"/g, '\\"')}" --year ${year} --font ${fontName}\n` +
-          `node generate.js --text "${text.replace(/"/g, '\\"')}" --year ${year} --font ${fontName} --name "Your Name" --email "you@example.com"`;
+          `node generate.js --text "${text.replace(/"/g, '\\"')}" --year ${year} --font ${fontName} --name "Your Name" --email "you@example.com"\n\n` +
+          `# Pattern (save as pattern.json)\n` +
+          JSON.stringify(pattern) + `\n\n` +
+          `node generate.js --pattern-file pattern.json --name "Your Name" --email "you@example.com"`;
       } catch (e) {
         err.textContent = e.message;
       }
@@ -408,17 +436,32 @@
       const year = parseInt(document.getElementById('year').value, 10);
       buildGrid(year);
       updateMeta(document.getElementById('text').value, year, currentFontName(), 'cleared');
-      document.getElementById('cmd').textContent = '';
+      document.getElementById('cmd').textContent = 'Paint cells or click Apply Text to generate code.';
       document.getElementById('error').textContent = '';
+    }
+
+    function downloadPattern() {
+      const pattern = buildPatternObject();
+      if (Object.keys(pattern.cells).length === 0) { document.getElementById('error').textContent = 'No painted cells to download.'; return; }
+      const blob = new Blob([JSON.stringify(pattern, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `pattern-${pattern.year}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
     }
 
     document.addEventListener('mouseup', () => { isPainting = false; });
     document.getElementById('palette').addEventListener('click', (e) => {
       const swatch = e.target.closest('.swatch');
-      if (swatch) setSwatch(Number(swatch.dataset.level));
+      if (swatch) {
+        paintLevel = Number(swatch.dataset.level);
+        document.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s === swatch));
+      }
     });
     document.getElementById('clearBtn').addEventListener('click', clearGrid);
     document.getElementById('textBtn').addEventListener('click', applyText);
+    document.getElementById('downloadBtn').addEventListener('click', downloadPattern);
     document.getElementById('render').addEventListener('click', applyText);
     document.getElementById('text').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyText(); });
     applyText();

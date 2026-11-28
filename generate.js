@@ -38,6 +38,7 @@ function parseArgs(argv) {
     else if (a === '--noise-chance') opts.noiseChance = parseFloat(args[++i]);
     else if (a === '--font') opts.font = args[++i];
     else if (a === '--paint') { opts.paints = opts.paints || []; opts.paints.push(args[++i]); }
+    else if (a === '--pattern-file') { opts.patternFiles = opts.patternFiles || []; opts.patternFiles.push(args[++i]); }
     else {
       console.error(`Unknown arg: ${a}`);
       opts.help = true;
@@ -55,6 +56,7 @@ Options:
   --text "HELLO"            Text to paint in TEXT_YEAR (default: "${TEXT}")
   --year 2024               Year to paint text (default: ${TEXT_YEAR})
   --paint 2024:HELLO         Paint text in a specific year (repeatable for multiple years)
+  --pattern-file p.json      Paint from a pattern JSON file (repeatable). Format: {"year":2024,"cells":{"YYYY-MM-DD":1-4}}
   --noise-years 2018,2019   Comma-separated years for random noise (default: ${NOISE_YEARS.join(',')})
   --name "Your Name"        Git author name
   --email "you@email.com"   Git author email (must be on your GitHub account)
@@ -299,6 +301,27 @@ if (CLI.paints && CLI.paints.length > 0) {
   PAINTS = [{ year: TEXT_YEAR, text: TEXT }];
 }
 
+if (CLI.patternFiles && CLI.patternFiles.length > 0) {
+  for (const pf of CLI.patternFiles) {
+    const raw = fs.readFileSync(pf, 'utf8');
+    const data = JSON.parse(raw);
+    const year = parseInt(data.year, 10);
+    if (!Number.isInteger(year)) throw new Error(`Pattern file ${pf} missing integer "year"`);
+    const cells = {};
+    if (Array.isArray(data.cells)) {
+      for (const c of data.cells) {
+        if (c && c.date && c.level) cells[c.date] = Math.max(1, Math.min(4, parseInt(c.level, 10)));
+      }
+    } else if (data.cells && typeof data.cells === 'object') {
+      for (const [date, level] of Object.entries(data.cells)) {
+        const lv = parseInt(level, 10);
+        if (lv > 0) cells[date] = Math.max(1, Math.min(4, lv));
+      }
+    }
+    PAINTS.push({ year, text: data.text || '(pattern)', patternCells: cells });
+  }
+}
+
 // Avoid painting noise over text years unless explicitly requested
 const paintedYearSet = new Set(PAINTS.map(p => p.year));
 NOISE_YEARS = NOISE_YEARS.filter(y => !paintedYearSet.has(y));
@@ -399,20 +422,28 @@ function getTextCells(year, text) {
   return { painted, pattern, startCol, startRow };
 }
 
-function previewYear(year, text) {
+function previewYear(year, text, patternCells) {
   const { cells } = getYearGrid(year);
-  const { painted, startCol, startRow, pattern } = getTextCells(year, text);
-  // build 7x53 grid
   const grid = Array.from({ length: 7 }, () => Array.from({ length: 53 }, () => ' '));
   for (const cell of cells) grid[cell.row][cell.col] = '.';
-  for (const cell of cells) if (painted.has(cell.key)) grid[cell.row][cell.col] = '#';
-
-  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  console.log(`\n${year} preview (text="${text}", font=${FONT_NAME}, startCol=${startCol}, startRow=${startRow}, patternW=${pattern[0].length}):`);
-  for (let r = 0; r < 7; r++) {
-    console.log(dayNames[r] + ' ' + grid[r].join(''));
+  let paintedCount = 0;
+  let meta = '';
+  if (patternCells) {
+    for (const cell of cells) {
+      const lv = parseInt(patternCells[cell.key], 10);
+      if (lv > 0) { grid[cell.row][cell.col] = String(Math.max(1, Math.min(4, lv))); paintedCount++; }
+    }
+    meta = `pattern`;
+  } else {
+    const { painted, startCol, startRow, pattern } = getTextCells(year, text);
+    for (const cell of cells) if (painted.has(cell.key)) grid[cell.row][cell.col] = '#';
+    paintedCount = painted.size;
+    meta = `text="${text}", font=${FONT_NAME}, startCol=${startCol}, startRow=${startRow}, patternW=${pattern[0].length}`;
   }
-  console.log(`Painted cells: ${painted.size}`);
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  console.log(`\n${year} preview (${meta}):`);
+  for (let r = 0; r < 7; r++) console.log(dayNames[r] + ' ' + grid[r].join(''));
+  console.log(`Painted cells: ${paintedCount}`);
 }
 
 function makeCommit(date, message) {
@@ -472,26 +503,34 @@ function generate() {
     console.log(`  ${year}: ${yearCommits} commits`);
   }
 
-  // 2) Painted years (text)
+  // 2) Painted years (text or pattern)
   for (const paint of PAINTS) {
-    const { year, text } = paint;
+    const { year, text, patternCells } = paint;
     const { cells } = getYearGrid(year);
-    const { painted } = getTextCells(year, text);
-    console.log(`\nGenerating ${year} with text "${text}" (${painted.size} painted cells)...`);
+    let paintedMap = null; // date -> level
+    if (patternCells) {
+      paintedMap = new Map(Object.entries(patternCells).map(([k, v]) => [k, Math.max(1, Math.min(4, parseInt(v, 10)))]));
+      console.log(`\nGenerating ${year} from pattern (${paintedMap.size} painted cells)...`);
+    } else {
+      const { painted } = getTextCells(year, text);
+      paintedMap = new Map([...painted].map(k => [k, 4]));
+      console.log(`\nGenerating ${year} with text "${text}" (${paintedMap.size} painted cells)...`);
+    }
     let yearCommits = 0;
     for (const cell of cells) {
-      const isPainted = painted.has(cell.key);
-      if (isPainted) {
-        const n = randInt(TEXT_COMMITS_MIN, TEXT_COMMITS_MAX);
+      const level = paintedMap.get(cell.key) || 0;
+      if (level > 0) {
+        const ranges = { 1: [1, 2], 2: [3, 4], 3: [5, 7], 4: [TEXT_COMMITS_MIN, TEXT_COMMITS_MAX] };
+        const [lo, hi] = ranges[level] || ranges[4];
+        const n = randInt(lo, hi);
         for (let i = 0; i < n; i++) {
           const d = new Date(cell.date.getTime());
           d.setUTCHours(9 + randInt(0, 10), randInt(0, 59), randInt(0, 59));
-          makeCommit(d, `feat: ${text} ${cell.key} #${i + 1}`);
+          makeCommit(d, `feat: ${text || 'pattern'} ${cell.key} L${level} #${i + 1}`);
           yearCommits++;
           total++;
         }
       } else {
-        // light background noise so it's not perfectly empty (optional, very sparse)
         if (Math.random() < 0.05) {
           const d = new Date(cell.date.getTime());
           d.setUTCHours(12, randInt(0, 59), randInt(0, 59));
@@ -513,7 +552,7 @@ function generate() {
 
 // CLI entry
 if (CLI.preview) {
-  for (const p of PAINTS) previewYear(p.year, p.text);
+  for (const p of PAINTS) previewYear(p.year, p.text, p.patternCells);
   for (const y of NOISE_YEARS) {
     const { cells } = getYearGrid(y);
     console.log(`${y}: ${cells.length} days`);

@@ -28,12 +28,31 @@ node generate.js --text "HELLO" --year 2024 --name "Your Name" --email "you@exam
 
 ## Preview UI
 
-Open `preview_UI.html` in a browser to preview text on the contribution grid before generating commits.
+Open `preview_UI.html` in a browser to preview or manually paint a contribution grid.
 
 - Type text, pick year/font, and click **Apply Text** (or **Preview**)
 - Manually paint/erase cells with different green levels (click and drag)
 - Use **Clear** to reset the grid
-- Shows the matching CLI command for text-based previews
+- **Download pattern.json** or copy the generated pattern/code from the "Generated code" panel
+
+### Pattern file format
+
+Manual UI paintings can be saved as `pattern.json` and used by `generate.js`:
+
+```json
+{
+  "year": 2024,
+  "cells": {
+    "2024-01-01": 4,
+    "2024-01-02": 2
+  }
+}
+```
+
+```powershell
+node generate.js --preview --pattern-file pattern.json
+node generate.js --pattern-file pattern.json --name "Your Name" --email "you@example.com"
+```
 
 ## CLI options
 
