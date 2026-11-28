@@ -28,7 +28,12 @@ node generate.js --text "HELLO" --year 2024 --name "Your Name" --email "you@exam
 
 ## Preview UI
 
-Open `preview_UI.html` in a browser to preview text on the contribution grid before generating commits. It supports text, year, and font selection, and shows the matching CLI command.
+Open `preview_UI.html` in a browser to preview text on the contribution grid before generating commits.
+
+- Type text, pick year/font, and click **Apply Text** (or **Preview**)
+- Manually paint/erase cells with different green levels (click and drag)
+- Use **Clear** to reset the grid
+- Shows the matching CLI command for text-based previews
 
 ## CLI options
 

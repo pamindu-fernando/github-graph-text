@@ -78,9 +78,12 @@
       border-radius: 2px;
       background: var(--empty);
       outline: 1px solid var(--cell-border);
+      cursor: pointer;
     }
-    .cell.out { background: transparent; outline: none; }
+    .cell.out { background: transparent; outline: none; cursor: default; }
     .cell.l1 { background: var(--green-1); outline-color: var(--green-1); }
+    .cell.l2 { background: var(--green-2); outline-color: var(--green-2); }
+    .cell.l3 { background: var(--green-3); outline-color: var(--green-3); }
     .cell.l4 { background: var(--green-4); outline-color: var(--green-4); }
     .legend {
       display: flex;
@@ -90,7 +93,34 @@
       color: var(--muted);
       font-size: 12px;
     }
-    .legend .cell { width: 12px; height: 12px; }
+    .legend .cell { width: 12px; height: 12px; cursor: default; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+    }
+    .palette { display: flex; gap: 6px; align-items: center; }
+    .swatch {
+      width: 22px; height: 22px; border-radius: 4px; border: 2px solid transparent;
+      cursor: pointer; outline: 1px solid var(--cell-border);
+    }
+    .swatch.active { border-color: #58a6ff; }
+    .swatch.s0 { background: var(--empty); }
+    .swatch.s1 { background: var(--green-1); outline-color: var(--green-1); }
+    .swatch.s2 { background: var(--green-2); outline-color: var(--green-2); }
+    .swatch.s3 { background: var(--green-3); outline-color: var(--green-3); }
+    .swatch.s4 { background: var(--green-4); outline-color: var(--green-4); }
+    .tool-btn {
+      width: auto;
+      padding: 6px 10px;
+      font-size: 12px;
+      background: #21262d;
+      border-color: var(--border);
+      font-weight: 500;
+    }
+    .tool-btn:hover { background: #30363d; }
     .error { color: #f85149; font-size: 13px; margin-top: 8px; white-space: pre-wrap; }
     .cmd {
       background: #0d1117;
@@ -135,10 +165,24 @@
     <div class="panel">
       <div class="meta" id="meta"></div>
       <div id="grid" class="grid"></div>
+      <div class="toolbar">
+        <div class="palette" id="palette">
+          <span style="font-size:12px;color:var(--muted)">Paint:</span>
+          <div class="swatch s0" data-level="0" title="Erase"></div>
+          <div class="swatch s1" data-level="1" title="Level 1"></div>
+          <div class="swatch s2" data-level="2" title="Level 2"></div>
+          <div class="swatch s3" data-level="3" title="Level 3"></div>
+          <div class="swatch s4 active" data-level="4" title="Level 4"></div>
+        </div>
+        <button class="tool-btn" id="clearBtn" type="button">Clear</button>
+        <button class="tool-btn" id="textBtn" type="button">Apply Text</button>
+      </div>
       <div class="legend">
         <span>Less</span>
         <div class="cell"></div>
         <div class="cell l1"></div>
+        <div class="cell l2"></div>
+        <div class="cell l3"></div>
         <div class="cell l4"></div>
         <span>More</span>
       </div>
@@ -232,14 +276,8 @@
       return rows;
     }
 
-    function startOfDayUTC(year, month, day) {
-      return new Date(Date.UTC(year, month, day, 12, 0, 0));
-    }
-    function addDays(d, days) {
-      const n = new Date(d.getTime());
-      n.setUTCDate(n.getUTCDate() + days);
-      return n;
-    }
+    function startOfDayUTC(year, month, day) { return new Date(Date.UTC(year, month, day, 12, 0, 0)); }
+    function addDays(d, days) { const n = new Date(d.getTime()); n.setUTCDate(n.getUTCDate() + days); return n; }
 
     function getYearGrid(year) {
       const jan1 = startOfDayUTC(year, 0, 1);
@@ -275,7 +313,69 @@
 
     function currentFontName() { return document.getElementById('font').value; }
 
-    function render() {
+    let paintLevel = 4;
+    let isPainting = false;
+    let gridState = Array.from({ length: 7 }, () => Array(53).fill(-1));
+    let gridCells = Array.from({ length: 7 }, () => Array(53).fill(null));
+
+    function setSwatch(level) {
+      paintLevel = level;
+      document.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', Number(s.dataset.level) === level));
+    }
+
+    function levelClass(level) {
+      if (level <= 0) return 'cell';
+      return 'cell l' + level;
+    }
+
+    function updateMeta(text, year, fontName, extra) {
+      let painted = 0;
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 53; c++) if (gridState[r][c] > 0) painted++;
+      document.getElementById('meta').textContent =
+        `${year} · "${text}" · font=${fontName} · painted=${painted}${extra ? ' · ' + extra : ''}`;
+    }
+
+    function paintCell(row, col) {
+      if (gridState[row][col] === -1) return;
+      gridState[row][col] = paintLevel;
+      const el = gridCells[row][col];
+      if (el) el.className = levelClass(paintLevel);
+      updateMeta(document.getElementById('text').value, document.getElementById('year').value, currentFontName(), 'manual paint');
+    }
+
+    function buildGrid(year) {
+      const cells = getYearGrid(year);
+      const byPos = new Map(cells.map(c => [`${c.col},${c.row}`, c]));
+      gridState = Array.from({ length: 7 }, () => Array(53).fill(-1));
+      gridCells = Array.from({ length: 7 }, () => Array(53).fill(null));
+      for (const c of cells) gridState[c.row][c.col] = 0;
+
+      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
+      for (let row = 0; row < 7; row++) {
+        const label = document.createElement('div');
+        label.className = 'day-label';
+        label.textContent = (row % 2 === 1) ? dayNames[row] : '';
+        grid.appendChild(label);
+        for (let col = 0; col < 53; col++) {
+          const cellEl = document.createElement('div');
+          const cell = byPos.get(`${col},${row}`);
+          if (!cell) {
+            cellEl.className = 'cell out';
+          } else {
+            cellEl.className = levelClass(gridState[row][col]);
+            cellEl.title = cell.key;
+            cellEl.addEventListener('mousedown', (e) => { e.preventDefault(); isPainting = true; paintCell(row, col); });
+            cellEl.addEventListener('mouseenter', () => { if (isPainting) paintCell(row, col); });
+          }
+          gridCells[row][col] = cellEl;
+          grid.appendChild(cellEl);
+        }
+      }
+    }
+
+    function applyText() {
       const text = document.getElementById('text').value || ' ';
       const year = parseInt(document.getElementById('year').value, 10);
       const fontName = currentFontName();
@@ -283,47 +383,45 @@
       const err = document.getElementById('error');
       err.textContent = '';
       try {
-        const { painted, startCol, patternWidth, cells } = getTextCells(year, text, font);
-        const byPos = new Map(cells.map(c => [`${c.col},${c.row}`, c]));
-        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-        const grid = document.getElementById('grid');
-        grid.innerHTML = '';
+        const { painted, startCol, patternWidth } = getTextCells(year, text, font);
+        buildGrid(year);
         for (let row = 0; row < 7; row++) {
-          const label = document.createElement('div');
-          label.className = 'day-label';
-          label.textContent = (row % 2 === 1) ? dayNames[row] : '';
-          grid.appendChild(label);
           for (let col = 0; col < 53; col++) {
-            const cellEl = document.createElement('div');
-            const cell = byPos.get(`${col},${row}`);
-            if (!cell) {
-              cellEl.className = 'cell out';
-            } else if (painted.has(cell.key)) {
-              cellEl.className = 'cell l4';
-              cellEl.title = cell.key + ' (painted)';
-            } else {
-              cellEl.className = 'cell';
-              cellEl.title = cell.key;
+            if (gridState[row][col] === -1) continue;
+            const key = gridCells[row][col]?.title;
+            if (key && painted.has(key)) {
+              gridState[row][col] = 4;
+              gridCells[row][col].className = 'cell l4';
             }
-            grid.appendChild(cellEl);
           }
         }
-        document.getElementById('meta').textContent =
-          `${year} · "${text}" · font=${fontName} · startCol=${startCol} · width=${patternWidth} · painted=${painted.size}`;
+        updateMeta(text, year, fontName, `startCol=${startCol}, width=${patternWidth}`);
         document.getElementById('cmd').textContent =
           `node generate.js --preview --text "${text.replace(/"/g, '\\"')}" --year ${year} --font ${fontName}\n` +
           `node generate.js --text "${text.replace(/"/g, '\\"')}" --year ${year} --font ${fontName} --name "Your Name" --email "you@example.com"`;
       } catch (e) {
-        document.getElementById('grid').innerHTML = '';
-        document.getElementById('meta').textContent = '';
-        document.getElementById('cmd').textContent = '';
         err.textContent = e.message;
       }
     }
 
-    document.getElementById('render').addEventListener('click', render);
-    document.getElementById('text').addEventListener('keydown', (e) => { if (e.key === 'Enter') render(); });
-    render();
+    function clearGrid() {
+      const year = parseInt(document.getElementById('year').value, 10);
+      buildGrid(year);
+      updateMeta(document.getElementById('text').value, year, currentFontName(), 'cleared');
+      document.getElementById('cmd').textContent = '';
+      document.getElementById('error').textContent = '';
+    }
+
+    document.addEventListener('mouseup', () => { isPainting = false; });
+    document.getElementById('palette').addEventListener('click', (e) => {
+      const swatch = e.target.closest('.swatch');
+      if (swatch) setSwatch(Number(swatch.dataset.level));
+    });
+    document.getElementById('clearBtn').addEventListener('click', clearGrid);
+    document.getElementById('textBtn').addEventListener('click', applyText);
+    document.getElementById('render').addEventListener('click', applyText);
+    document.getElementById('text').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyText(); });
+    applyText();
   </script>
 </body>
 </html>
