@@ -1,0 +1,12 @@
+{
+  "name": "gogreen-tekha",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generate backdated git commits to paint contribution graph text",
+  "main": "generate.js",
+  "scripts": {
+    "preview": "node generate.js --preview",
+    "generate": "node generate.js"
+  },
+  "license": "MIT"
+}
