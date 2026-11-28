@@ -36,6 +36,15 @@ Open `preview.html` (or `preview_UI.html`) in a browser to preview or manually p
 - **Clear** resets the active year, **Download pattern.json** exports all painted years
 - The "Generated code" panel shows pattern JSON and `generate.js` commands
 
+### Contribution Art Studio
+
+Open `art_preview.html` for the multi-year graph preview with click-to-color cells.
+
+- Click a cell to cycle green levels `1-4`; Alt+click cycles backwards
+- Drag to paint multiple cells; Shift+click or right-click erases a cell
+- **Export JSON** downloads the current graph as a `generate.js --pattern-file` pattern
+- `Ctrl+S` / `Cmd+S` also downloads the JSON
+
 ### Pattern file format
 
 Single year:

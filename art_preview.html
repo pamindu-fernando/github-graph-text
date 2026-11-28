@@ -1,0 +1,2136 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitHub Contribution Art Studio — generate.js Preview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       GitHub Primer Design Tokens (Dark & Light Themes)
+       ========================================================================== */
+    :root,
+    [data-theme="dark"] {
+      --bg-canvas: #0d1117;
+      --bg-card: #0d1117;
+      --bg-subtle: #161b22;
+      --bg-inset: #010409;
+      --bg-hover: #1f242c;
+      --border-default: #30363d;
+      --border-muted: #21262d;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --text-muted: #6e7681;
+      --accent-primary: #1f6feb;
+      --accent-emphasis: #388bfd;
+      --accent-subtle: rgba(56, 139, 253, 0.15);
+      --success-fg: #3fb950;
+      --warning-fg: #d29922;
+      --warning-subtle: rgba(187, 128, 9, 0.15);
+      --danger-fg: #f85149;
+      --danger-subtle: rgba(248, 81, 73, 0.15);
+
+      /* GitHub Contribution Square Colors (Dark) */
+      --contrib-0: #161b22;
+      --contrib-1: #0e4429;
+      --contrib-2: #006d32;
+      --contrib-3: #26a641;
+      --contrib-4: #39d353;
+      --contrib-border: rgba(255, 255, 255, 0.05);
+
+      --tooltip-bg: #24292f;
+      --tooltip-text: #ffffff;
+      --shadow-card: 0 1px 0 rgba(1, 4, 9, 0.4);
+      --shadow-tooltip: 0 8px 24px rgba(1, 4, 9, 0.75);
+    }
+
+    [data-theme="light"] {
+      --bg-canvas: #f6f8fa;
+      --bg-card: #ffffff;
+      --bg-subtle: #f6f8fa;
+      --bg-inset: #eff2f5;
+      --bg-hover: #eaeef2;
+      --border-default: #d0d7de;
+      --border-muted: #d8dee4;
+      --text-primary: #1f2328;
+      --text-secondary: #656d76;
+      --text-muted: #8c959f;
+      --accent-primary: #0969da;
+      --accent-emphasis: #0969da;
+      --accent-subtle: rgba(9, 105, 218, 0.1);
+      --success-fg: #1a7f37;
+      --warning-fg: #9a6700;
+      --warning-subtle: rgba(212, 167, 44, 0.15);
+      --danger-fg: #cf222e;
+      --danger-subtle: rgba(207, 34, 46, 0.12);
+
+      /* GitHub Contribution Square Colors (Light) */
+      --contrib-0: #ebedf0;
+      --contrib-1: #9be9a8;
+      --contrib-2: #40c463;
+      --contrib-3: #30a14e;
+      --contrib-4: #216e39;
+      --contrib-border: rgba(27, 31, 35, 0.06);
+
+      --tooltip-bg: #24292f;
+      --tooltip-text: #ffffff;
+      --shadow-card: 0 1px 3px rgba(31, 35, 40, 0.04);
+      --shadow-tooltip: 0 8px 24px rgba(140, 149, 159, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      margin: 0;
+      padding: 0;
+      transition: background-color 0.2s ease, color 0.2s ease;
+      overflow-x: hidden;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace;
+    }
+
+    /* Surface & Border Helpers */
+    .gh-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-default);
+      box-shadow: var(--shadow-card);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .gh-subtle {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+    }
+
+    .gh-input {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+      color: var(--text-primary);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.2s ease;
+    }
+
+    .gh-input:focus {
+      outline: none;
+      border-color: var(--accent-emphasis);
+      box-shadow: 0 0 0 3px var(--accent-subtle);
+    }
+
+    .gh-btn {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+      color: var(--text-primary);
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      cursor: pointer;
+    }
+
+    .gh-btn:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .gh-btn:active {
+      transform: scale(0.98);
+    }
+
+    .gh-btn-primary {
+      background-color: var(--accent-primary);
+      border: 1px solid rgba(240, 246, 252, 0.1);
+      color: #ffffff;
+    }
+
+    .gh-btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    /* ==========================================================================
+       GitHub Contribution Matrix Layout (53 cols x 7 rows, 11px cells, 3px gap)
+       ========================================================================== */
+    .contrib-scroll-area {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-default) transparent;
+    }
+
+    .contrib-scroll-area::-webkit-scrollbar {
+      height: 6px;
+    }
+
+    .contrib-scroll-area::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .contrib-scroll-area::-webkit-scrollbar-thumb {
+      background-color: var(--border-default);
+      border-radius: 9999px;
+    }
+
+    .contrib-matrix-wrapper {
+      display: inline-grid;
+      grid-template-columns: 32px repeat(53, 11px);
+      column-gap: 3px;
+      row-gap: 3px;
+      align-items: center;
+      user-select: none;
+    }
+
+    .contrib-month-label {
+      font-size: 11px;
+      line-height: 15px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .contrib-day-label {
+      font-size: 11px;
+      line-height: 11px;
+      color: var(--text-secondary);
+      padding-right: 4px;
+      text-align: left;
+    }
+
+    .contrib-cell {
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      outline: 1px solid var(--contrib-border);
+      outline-offset: -1px;
+      transition: background-color 0.12s ease, transform 0.08s ease;
+      position: relative;
+    }
+
+    .contrib-cell[data-valid="1"] {
+      cursor: pointer;
+    }
+
+    .contrib-cell[data-valid="1"]:hover {
+      outline: 1.5px solid var(--text-primary);
+      outline-offset: 0px;
+      z-index: 5;
+    }
+
+    .contrib-cell[data-valid="0"] {
+      background-color: transparent !important;
+      outline: none !important;
+      pointer-events: none;
+    }
+
+    .contrib-cell[data-level="0"] { background-color: var(--contrib-0); }
+    .contrib-cell[data-level="1"] { background-color: var(--contrib-1); }
+    .contrib-cell[data-level="2"] { background-color: var(--contrib-2); }
+    .contrib-cell[data-level="3"] { background-color: var(--contrib-3); }
+    .contrib-cell[data-level="4"] { background-color: var(--contrib-4); }
+
+    /* Optional Text Mask Outline Mode */
+    .highlight-mask .contrib-cell[data-kind="text"] {
+      box-shadow: 0 0 0 1.5px var(--accent-emphasis);
+      z-index: 2;
+    }
+
+    /* Legend Mini Squares */
+    .legend-square {
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      outline: 1px solid var(--contrib-border);
+      outline-offset: -1px;
+      display: inline-block;
+    }
+
+    /* Year Selector Pills */
+    .year-tab {
+      font-size: 12px;
+      line-height: 18px;
+      padding: 7px 14px;
+      border-radius: 6px;
+      color: var(--text-secondary);
+      transition: background-color 0.15s ease, color 0.15s ease;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .year-tab:hover:not(.active) {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .year-tab.active {
+      background-color: var(--accent-primary);
+      color: #ffffff;
+      font-weight: 500;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-default);
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-emphasis);
+      border: 2px solid var(--bg-card);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-emphasis);
+      border: 2px solid var(--bg-card);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+
+    /* Floating GitHub-Style Tooltip */
+    #gh-tooltip {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      background-color: var(--tooltip-bg);
+      color: var(--tooltip-text);
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.35;
+      box-shadow: var(--shadow-tooltip);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      white-space: nowrap;
+      opacity: 0;
+      transform: translate(-50%, -100%) translateY(-8px);
+      transition: opacity 0.1s ease;
+    }
+
+    #gh-tooltip.visible {
+      opacity: 1;
+    }
+
+    #gh-tooltip::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      margin-left: -5px;
+      border-width: 5px;
+      border-style: solid;
+      border-color: var(--tooltip-bg) transparent transparent transparent;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-500/30">
+  <!-- Floating Cell Tooltip -->
+  <div id="gh-tooltip" role="tooltip"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="border-b" style="border-color: var(--border-default); background-color: var(--bg-card);">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- GitHub Octicon-style Contribution Grid Icon -->
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center border" style="background-color: var(--bg-subtle); border-color: var(--border-default);">
+          <svg class="w-5 h-5" viewBox="0 0 16 16" fill="currentColor" style="color: var(--success-fg);" aria-hidden="true">
+            <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h7A2.5 2.5 0 0 1 14 2.5v11a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 2 13.5v-11ZM4.5 1.5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-11a1 1 0 0 0-1-1h-7Z"></path>
+            <rect x="4.5" y="4" width="2" height="2" rx="0.4"></rect>
+            <rect x="7" y="4" width="2" height="2" rx="0.4"></rect>
+            <rect x="9.5" y="4" width="2" height="2" rx="0.4"></rect>
+            <rect x="7" y="6.5" width="2" height="2" rx="0.4"></rect>
+            <rect x="7" y="9" width="2" height="2" rx="0.4"></rect>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-semibold tracking-tight">GitHub Contribution Art Studio</h1>
+            <span class="text-[11px] font-mono-code px-2 py-0.5 rounded-full border" style="background-color: var(--bg-subtle); border-color: var(--border-default); color: var(--text-secondary);">generate.js</span>
+          </div>
+          <p class="text-xs hidden sm:block" style="color: var(--text-secondary);">Interactive pixel typography &amp; multi-year commit noise simulator</p>
+        </div>
+      </div>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-2">
+        <!-- Highlight Text Mask Toggle -->
+        <button id="btn-mask-toggle" type="button" class="gh-btn px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5" title="Highlight painted text cells">
+          <span id="mask-indicator" class="w-2 h-2 rounded-full" style="background-color: var(--text-muted);"></span>
+          <span>Text Mask</span>
+        </button>
+
+        <!-- View Mode Segmented Switcher (All Years Stack vs Single Year Focus) -->
+        <div class="flex items-center rounded-md p-0.5 border text-xs" style="background-color: var(--bg-subtle); border-color: var(--border-default);" role="group" aria-label="Graph View Mode">
+          <button id="btn-view-stack" type="button" class="px-2.5 py-1 rounded font-medium cursor-pointer transition-colors" style="background-color: var(--accent-primary); color: #ffffff;">All Years Stack</button>
+          <button id="btn-view-single" type="button" class="px-2.5 py-1 rounded font-medium cursor-pointer transition-colors" style="color: var(--text-secondary);">Single Year</button>
+        </div>
+
+        <!-- Export JSON -->
+        <button id="btn-export-json" type="button" class="gh-btn-primary px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5" title="Download pattern JSON">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M7.25 1.5a.75.75 0 0 1 1.5 0v6.94l2.22-2.22a.749.749 0 1 1 1.06 1.06l-3.5 3.5a.749.749 0 0 1-1.06 0l-3.5-3.5a.749.749 0 1 1 1.06-1.06l2.22 2.22V1.5Z"></path>
+            <path d="M2.25 11a.75.75 0 0 1 .75.75v1.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25v-1.5a.75.75 0 0 1 .75-.75h1.5Z"></path>
+          </svg>
+          <span id="export-btn-text">Export JSON</span>
+        </button>
+
+        <!-- Theme Toggle (GitHub Dark / Light) -->
+        <button id="btn-theme-toggle" type="button" class="gh-btn px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5" aria-label="Toggle GitHub Dark or Light theme">
+          <svg id="icon-sun" class="w-3.5 h-3.5 hidden" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm3.536-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z"></path>
+          </svg>
+          <svg id="icon-moon" class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z"></path>
+          </svg>
+          <span id="theme-label">GitHub Dark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- ========================================================================
+         SECTION 1: GitHub Contribution Graph Preview + Right-Side Year Selector
+         ======================================================================== -->
+    <section aria-label="GitHub Contribution Graph">
+      <div class="flex flex-col lg:flex-row gap-4 items-start">
+
+        <!-- Main Graph Container (Single Year or All Years Stack) -->
+        <div id="graphs-container" class="flex-1 w-full min-w-0 space-y-4">
+          <!-- Dynamically populated by renderGraphs() -->
+        </div>
+
+        <!-- GitHub Right-Side Vertical Year Selector Tabs (Shown in Single Year Focus mode) -->
+        <aside id="year-sidebar" class="w-full lg:w-32 shrink-0 hidden">
+          <div class="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0" id="year-tabs-container" role="tablist" aria-label="Contribution year selector">
+            <!-- Populated by renderYearTabs() -->
+          </div>
+          <div class="mt-2 pt-2 border-t hidden lg:block text-[11px] space-y-1 px-1" style="border-color: var(--border-muted); color: var(--text-muted);">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-xs inline-block" style="background-color: var(--contrib-4);"></span>
+              <span>Text Painted</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-xs inline-block" style="background-color: var(--contrib-2);"></span>
+              <span>Noise Year</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-xs inline-block" style="background-color: var(--contrib-0); border: 1px solid var(--border-default);"></span>
+              <span>Empty Year</span>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         SECTION 2: Interactive Controls Studio
+         ======================================================================== -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4" aria-label="Contribution Art Controls">
+
+      <!-- Left Column (7 cols): Multi-Year Paint Layers & Pixel Font Selector -->
+      <div class="lg:col-span-7 gh-card rounded-lg p-4 sm:p-5 space-y-5">
+        <!-- Multi-Year Paint List Header & Add Layer Controls -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-semibold">Painted Text Layers</h2>
+              <span class="text-xs font-mono-code px-2 py-0.5 rounded-md" style="background-color: var(--bg-subtle); color: var(--text-secondary);">--paint YEAR:TEXT</span>
+            </div>
+
+            <!-- Add Year Layer Control -->
+            <div class="flex items-center gap-2">
+              <select id="select-add-year" aria-label="Select year to paint" class="gh-input rounded-md px-2.5 py-1.5 text-xs font-mono-code cursor-pointer">
+                <!-- Populated dynamically with unpainted years -->
+              </select>
+              <button id="btn-add-paint" type="button" class="gh-btn-primary px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1">
+                <span>+ Add Year</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dynamic List of Painted Years -->
+          <div id="paints-list-container" class="space-y-2.5">
+            <!-- Populated by renderPaintsList() -->
+          </div>
+
+          <!-- Multi-Year Quick Presets -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span class="text-xs mr-1" style="color: var(--text-secondary);">Multi-Year Presets:</span>
+            <button type="button" data-multi-preset="default" class="multi-preset-chip gh-btn px-2.5 py-1 rounded-md text-xs font-mono-code">2025:HELLO / 2024:teKha / 2023:CODE</button>
+            <button type="button" data-multi-preset="ship" class="multi-preset-chip gh-btn px-2.5 py-1 rounded-md text-xs font-mono-code">2026:SHIP / 2025:FAST</button>
+            <button type="button" data-multi-preset="git" class="multi-preset-chip gh-btn px-2.5 py-1 rounded-md text-xs font-mono-code">2025:GIT / 2024:ART / 2023:2023</button>
+          </div>
+        </div>
+
+        <!-- Divider -->
+        <hr style="border-color: var(--border-muted);" />
+
+        <!-- Font Switcher (block, simple, bold) -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold">Pixel Font Family</span>
+            <span class="text-xs font-mono-code" style="color: var(--text-secondary);">Rows 1–5 (Mon–Fri)</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="font-switcher" role="radiogroup" aria-label="Pixel Font Family">
+            <!-- Font Option: block -->
+            <button type="button" data-font="block" class="font-option gh-subtle rounded-lg p-3 text-left transition-all cursor-pointer flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-semibold font-mono-code">block</span>
+                <span class="font-badge text-[10px] px-1.5 py-0.5 rounded font-medium">Default</span>
+              </div>
+              <div class="mini-font-preview flex items-center gap-1 py-1" data-preview-font="block"></div>
+              <p class="text-[11px] leading-snug" style="color: var(--text-secondary);">Mixed case, variable width</p>
+            </button>
+
+            <!-- Font Option: simple -->
+            <button type="button" data-font="simple" class="font-option gh-subtle rounded-lg p-3 text-left transition-all cursor-pointer flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-semibold font-mono-code">simple</span>
+                <span class="font-badge text-[10px] px-1.5 py-0.5 rounded font-medium">3-wide</span>
+              </div>
+              <div class="mini-font-preview flex items-center gap-1 py-1" data-preview-font="simple"></div>
+              <p class="text-[11px] leading-snug" style="color: var(--text-secondary);">Clean all-caps, crisp legibility</p>
+            </button>
+
+            <!-- Font Option: bold -->
+            <button type="button" data-font="bold" class="font-option gh-subtle rounded-lg p-3 text-left transition-all cursor-pointer flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-semibold font-mono-code">bold</span>
+                <span class="font-badge text-[10px] px-1.5 py-0.5 rounded font-medium">4-wide</span>
+              </div>
+              <div class="mini-font-preview flex items-center gap-1 py-1" data-preview-font="bold"></div>
+              <p class="text-[11px] leading-snug" style="color: var(--text-secondary);">Heavier caps, high contrast</p>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column (5 cols): Noise Years & Commit Intensity Controls -->
+      <div class="lg:col-span-5 gh-card rounded-lg p-4 sm:p-5 flex flex-col justify-between space-y-4">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">Noise &amp; Commit Intensity</h2>
+            <button id="btn-reroll-noise" type="button" class="gh-btn px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5" title="Generate a new deterministic random seed">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor" style="color: var(--accent-emphasis);">
+                <path d="M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z"></path>
+              </svg>
+              <span>Re-roll Noise</span>
+              <span id="seed-badge" class="font-mono-code text-[10px] px-1.5 py-0.2 rounded" style="background-color: var(--bg-inset); color: var(--text-secondary);">#1</span>
+            </button>
+          </div>
+
+          <!-- Slider 1: Noise Year Probability -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <label for="slider-noise-chance" style="color: var(--text-secondary);">Noise Year Probability</label>
+              <span id="val-noise-chance" class="font-mono-code font-semibold">35% (0.35)</span>
+            </div>
+            <input id="slider-noise-chance" type="range" min="0" max="100" step="1" value="35" />
+          </div>
+
+          <!-- Slider 2: Painted Year Background Noise -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <label for="slider-bg-noise" style="color: var(--text-secondary);">Painted Year Background Noise</label>
+              <span id="val-bg-noise" class="font-mono-code font-semibold">5% (0.05)</span>
+            </div>
+            <input id="slider-bg-noise" type="range" min="0" max="30" step="1" value="5" />
+          </div>
+
+          <!-- Commit Ranges Grid -->
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <!-- Noise Commits Range -->
+            <div class="gh-subtle rounded-md p-2.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Noise Commits</span>
+                <span class="w-2.5 h-2.5 rounded-xs" style="background-color: var(--contrib-2);"></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <div class="flex-1">
+                  <label for="input-noise-min" class="block text-[10px] mb-0.5" style="color: var(--text-muted);">Min</label>
+                  <input id="input-noise-min" type="number" min="1" max="50" value="1" class="gh-input w-full rounded px-2 py-1 text-xs font-mono-code text-center" />
+                </div>
+                <span class="text-xs pt-3.5" style="color: var(--text-muted);">–</span>
+                <div class="flex-1">
+                  <label for="input-noise-max" class="block text-[10px] mb-0.5" style="color: var(--text-muted);">Max</label>
+                  <input id="input-noise-max" type="number" min="1" max="50" value="6" class="gh-input w-full rounded px-2 py-1 text-xs font-mono-code text-center" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Text Commits Range -->
+            <div class="gh-subtle rounded-md p-2.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Text Commits</span>
+                <span class="w-2.5 h-2.5 rounded-xs" style="background-color: var(--contrib-4);"></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <div class="flex-1">
+                  <label for="input-text-min" class="block text-[10px] mb-0.5" style="color: var(--text-muted);">Min</label>
+                  <input id="input-text-min" type="number" min="1" max="100" value="6" class="gh-input w-full rounded px-2 py-1 text-xs font-mono-code text-center" />
+                </div>
+                <span class="text-xs pt-3.5" style="color: var(--text-muted);">–</span>
+                <div class="flex-1">
+                  <label for="input-text-max" class="block text-[10px] mb-0.5" style="color: var(--text-muted);">Max</label>
+                  <input id="input-text-max" type="number" min="1" max="100" value="12" class="gh-input w-full rounded px-2 py-1 text-xs font-mono-code text-center" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Noise Years Toggle Pills -->
+          <div class="space-y-2 pt-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium" style="color: var(--text-secondary);">Noise Years Pool</span>
+              <span class="text-[11px]" style="color: var(--text-muted);">Click to toggle noise</span>
+            </div>
+            <div id="noise-years-pills" class="flex flex-wrap gap-1.5">
+              <!-- Populated by renderNoiseYearPills() -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Reset Defaults Footer -->
+        <div class="pt-2 border-t flex items-center justify-between text-xs" style="border-color: var(--border-muted);">
+          <span id="summary-stats-label" style="color: var(--text-muted);">3 painted years &bull; 6 noise years</span>
+          <button id="btn-reset-defaults" type="button" class="text-xs font-medium hover:underline cursor-pointer" style="color: var(--accent-emphasis);">
+            Reset defaults
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================================
+         SECTION 3: Generated CLI Command Bar
+         ======================================================================== -->
+    <section class="gh-card rounded-lg p-4 sm:p-5 space-y-3" aria-label="Generated CLI Commands">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor" style="color: var(--text-secondary);">
+            <path d="M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM7.25 8a.749.749 0 0 1-.22.53l-2.25 2.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L5.44 8 3.72 6.28a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l2.25 2.25c.141.14.22.331.22.53Zm1.5 1.5h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1 0-1.5Z"></path>
+          </svg>
+          <h2 class="text-sm font-semibold">Generated CLI Commands</h2>
+        </div>
+
+        <!-- Mode Switcher for CLI Output -->
+        <div class="flex items-center rounded-md p-0.5 border text-xs" style="background-color: var(--bg-subtle); border-color: var(--border-default);">
+          <button id="cli-tab-preview" type="button" class="px-2.5 py-1 rounded font-medium cursor-pointer transition-colors" style="background-color: var(--accent-primary); color: #ffffff;">Preview Mode</button>
+          <button id="cli-tab-generate" type="button" class="px-2.5 py-1 rounded font-medium cursor-pointer transition-colors" style="color: var(--text-secondary);">Commit Mode</button>
+        </div>
+      </div>
+
+      <!-- Command Box + Copy Button -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div class="flex-1 rounded-md px-3.5 py-2.5 border overflow-x-auto" style="background-color: var(--bg-inset); border-color: var(--border-default);">
+          <code id="cli-command-output" class="font-mono-code text-xs whitespace-nowrap" style="color: var(--text-primary);"></code>
+        </div>
+        <button id="btn-copy-cli" type="button" class="gh-btn-primary px-4 py-2.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 shrink-0 cursor-pointer">
+          <svg id="copy-icon" class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"></path>
+            <path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"></path>
+          </svg>
+          <span id="copy-btn-text">Copy Command</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * ==========================================================================
+     * 1. PIXEL FONT DICTIONARIES (Exact 5-row glyphs from generate.js)
+     * ==========================================================================
+     */
+    const FONTS = {
+      block: {
+        A: ['.#.', '#.#', '###', '#.#', '#.#'],
+        B: ['##.', '#.#', '##.', '#.#', '##.'],
+        C: ['.##', '#..', '#..', '#..', '.##'],
+        D: ['##.', '#.#', '#.#', '#.#', '##.'],
+        E: ['###', '#..', '##.', '#..', '###'],
+        F: ['###', '#..', '##.', '#..', '#..'],
+        G: ['.##', '#..', '#.#', '#.#', '.##'],
+        H: ['#.#', '#.#', '###', '#.#', '#.#'],
+        I: ['###', '.#.', '.#.', '.#.', '###'],
+        J: ['..#', '..#', '..#', '#.#', '.#.'],
+        K: ['#.#', '#.#', '##.', '#.#', '#.#'],
+        L: ['#..', '#..', '#..', '#..', '###'],
+        M: ['#...#', '##.##', '#.#.#', '#...#', '#...#'],
+        N: ['#..#', '##.#', '#.##', '#..#', '#..#'],
+        O: ['.##.', '#..#', '#..#', '#..#', '.##.'],
+        P: ['##.', '#.#', '##.', '#..', '#..'],
+        Q: ['.##.', '#..#', '#..#', '#.##', '.###'],
+        R: ['##.', '#.#', '##.', '#.#', '#.#'],
+        S: ['.##', '#..', '.#.', '..#', '##.'],
+        T: ['###', '.#.', '.#.', '.#.', '.#.'],
+        U: ['#.#', '#.#', '#.#', '#.#', '.##'],
+        V: ['#...#', '#...#', '.#.#.', '.#.#.', '..#..'],
+        W: ['#...#', '#...#', '#.#.#', '##.##', '#...#'],
+        X: ['#.#', '#.#', '.#.', '#.#', '#.#'],
+        Y: ['#.#', '#.#', '.#.', '.#.', '.#.'],
+        Z: ['###', '..#', '.#.', '#..', '###'],
+        a: ['...', '.##', '#.#', '#.#', '.##'],
+        b: ['#..', '#..', '##.', '#.#', '##.'],
+        c: ['...', '.##', '#..', '#..', '.##'],
+        d: ['..#', '..#', '.##', '#.#', '.##'],
+        e: ['...', '.##', '###', '#..', '.##'],
+        f: ['..#', '.#.', '###', '.#.', '.#.'],
+        g: ['.##', '#.#', '.##', '..#', '##.'],
+        h: ['#..', '#..', '##.', '#.#', '#.#'],
+        i: ['.#.', '...', '.#.', '.#.', '.#.'],
+        j: ['..#', '...', '..#', '..#', '##.'],
+        k: ['#..', '#.#', '##.', '#.#', '#.#'],
+        l: ['##.', '.#.', '.#.', '.#.', '###'],
+        m: ['.....', '##.#.', '#.#.#', '#.#.#', '#.#.#'],
+        n: ['...', '##.', '#.#', '#.#', '#.#'],
+        o: ['...', '.#.', '#.#', '#.#', '.#.'],
+        p: ['##.', '#.#', '##.', '#..', '#..'],
+        q: ['.##', '#.#', '.##', '..#', '..#'],
+        r: ['...', '#.#', '##.', '#..', '#..'],
+        s: ['...', '.##', '##.', '..#', '##.'],
+        t: ['.#.', '###', '.#.', '.#.', '.##'],
+        u: ['...', '#.#', '#.#', '#.#', '.##'],
+        v: ['...', '#.#', '#.#', '#.#', '.#.'],
+        w: ['.....', '#...#', '#.#.#', '#.#.#', '.#.#.'],
+        x: ['...', '#.#', '.#.', '.#.', '#.#'],
+        y: ['#.#', '#.#', '.##', '..#', '.#.'],
+        z: ['...', '###', '..#', '#..', '###'],
+        '0': ['.##.', '#..#', '#.##', '##.#', '.##.'],
+        '1': ['.#.', '##.', '.#.', '.#.', '###'],
+        '2': ['##.', '..#', '.#.', '#..', '###'],
+        '3': ['##.', '..#', '.#.', '..#', '##.'],
+        '4': ['#.#', '#.#', '###', '..#', '..#'],
+        '5': ['###', '#..', '##.', '..#', '##.'],
+        '6': ['.##', '#..', '##.', '#.#', '.##'],
+        '7': ['###', '..#', '.#.', '.#.', '.#.'],
+        '8': ['.##.', '#..#', '.##.', '#..#', '.##.'],
+        '9': ['.##', '#.#', '.##', '..#', '##.'],
+        ' ': ['..', '..', '..', '..', '..'],
+        '.': ['...', '...', '...', '...', '.#.'],
+        ',': ['...', '...', '...', '.#.', '#..'],
+        '!': ['.#.', '.#.', '.#.', '...', '.#.'],
+        '?': ['##.', '..#', '.#.', '...', '.#.'],
+        '-': ['...', '...', '###', '...', '...'],
+        '_': ['...', '...', '...', '...', '###'],
+        ':': ['...', '.#.', '...', '.#.', '...'],
+        '/': ['..#', '..#', '.#.', '#..', '#..'],
+        '#': ['.#.#.', '#####', '.#.#.', '#####', '.#.#.'],
+        '+': ['...', '.#.', '###', '.#.', '...'],
+        '=': ['...', '###', '...', '###', '...'],
+        "'": ['.#.', '#..', '...', '...', '...'],
+        '"': ['#.#', '#.#', '...', '...', '...'],
+        '(': ['.#', '#.', '#.', '#.', '.#'],
+        ')': ['#.', '.#', '.#', '.#', '#.'],
+      },
+
+      simple: {
+        A: ['.#.', '#.#', '###', '#.#', '#.#'],
+        B: ['##.', '#.#', '##.', '#.#', '##.'],
+        C: ['###', '#..', '#..', '#..', '###'],
+        D: ['##.', '#.#', '#.#', '#.#', '##.'],
+        E: ['###', '#..', '###', '#..', '###'],
+        F: ['###', '#..', '###', '#..', '#..'],
+        G: ['###', '#..', '#.#', '#.#', '###'],
+        H: ['#.#', '#.#', '###', '#.#', '#.#'],
+        I: ['###', '.#.', '.#.', '.#.', '###'],
+        J: ['###', '..#', '..#', '#.#', '###'],
+        K: ['#.#', '#.#', '##.', '#.#', '#.#'],
+        L: ['#..', '#..', '#..', '#..', '###'],
+        M: ['#.#', '###', '###', '#.#', '#.#'],
+        N: ['###', '#.#', '#.#', '#.#', '#.#'],
+        O: ['###', '#.#', '#.#', '#.#', '###'],
+        P: ['###', '#.#', '###', '#..', '#..'],
+        Q: ['###', '#.#', '#.#', '###', '..#'],
+        R: ['###', '#.#', '##.', '#.#', '#.#'],
+        S: ['###', '#..', '###', '..#', '###'],
+        T: ['###', '.#.', '.#.', '.#.', '.#.'],
+        U: ['#.#', '#.#', '#.#', '#.#', '###'],
+        V: ['#.#', '#.#', '#.#', '#.#', '.#.'],
+        W: ['#.#', '#.#', '###', '###', '#.#'],
+        X: ['#.#', '#.#', '.#.', '#.#', '#.#'],
+        Y: ['#.#', '#.#', '###', '.#.', '.#.'],
+        Z: ['###', '..#', '.#.', '#..', '###'],
+        '0': ['###', '#.#', '#.#', '#.#', '###'],
+        '1': ['##.', '.#.', '.#.', '.#.', '###'],
+        '2': ['###', '..#', '###', '#..', '###'],
+        '3': ['###', '..#', '###', '..#', '###'],
+        '4': ['#.#', '#.#', '###', '..#', '..#'],
+        '5': ['###', '#..', '###', '..#', '###'],
+        '6': ['###', '#..', '###', '#.#', '###'],
+        '7': ['###', '..#', '..#', '..#', '..#'],
+        '8': ['###', '#.#', '###', '#.#', '###'],
+        '9': ['###', '#.#', '###', '..#', '###'],
+        ' ': ['..', '..', '..', '..', '..'],
+        '.': ['...', '...', '...', '...', '#..'],
+        '!': ['#..', '#..', '#..', '...', '#..'],
+        '?': ['###', '..#', '.#.', '...', '.#.'],
+        '-': ['...', '...', '###', '...', '...'],
+        '_': ['...', '...', '...', '...', '###'],
+        ':': ['...', '#..', '...', '#..', '...'],
+        '/': ['..#', '..#', '.#.', '#..', '#..'],
+        '(': ['.#.', '#..', '#..', '#..', '.#.'],
+        ')': ['.#.', '..#', '..#', '..#', '.#.'],
+      },
+
+      bold: {
+        A: ['.##.', '#..#', '####', '#..#', '#..#'],
+        B: ['###.', '#..#', '###.', '#..#', '###.'],
+        C: ['.###', '#...', '#...', '#...', '.###'],
+        D: ['###.', '#..#', '#..#', '#..#', '###.'],
+        E: ['####', '#...', '###.', '#...', '####'],
+        F: ['####', '#...', '###.', '#...', '#...'],
+        G: ['.###', '#...', '#.##', '#..#', '.###'],
+        H: ['#..#', '#..#', '####', '#..#', '#..#'],
+        I: ['###', '.#.', '.#.', '.#.', '###'],
+        J: ['.###', '..#.', '..#.', '#.#.', '.#..'],
+        K: ['#..#', '#.#.', '##..', '#.#.', '#..#'],
+        L: ['#...', '#...', '#...', '#...', '####'],
+        M: ['#...#', '##.##', '#.#.#', '#...#', '#...#'],
+        N: ['#..#', '##.#', '#.##', '#..#', '#..#'],
+        O: ['.##.', '#..#', '#..#', '#..#', '.##.'],
+        P: ['###.', '#..#', '###.', '#...', '#...'],
+        Q: ['.##.', '#..#', '#..#', '#.##', '.###'],
+        R: ['###.', '#..#', '###.', '#.#.', '#..#'],
+        S: ['.###', '#...', '.##.', '...#', '###.'],
+        T: ['####', '.##.', '.##.', '.##.', '.##.'],
+        U: ['#..#', '#..#', '#..#', '#..#', '.##.'],
+        V: ['#...#', '#...#', '.#.#.', '.#.#.', '..#..'],
+        W: ['#...#', '#...#', '#.#.#', '##.##', '#...#'],
+        X: ['#..#', '#..#', '.##.', '#..#', '#..#'],
+        Y: ['#..#', '#..#', '.##.', '.##.', '.##.'],
+        Z: ['####', '...#', '.##.', '#...', '####'],
+        '0': ['.##.', '#..#', '#..#', '#..#', '.##.'],
+        '1': ['.##.', '###.', '.##.', '.##.', '####'],
+        '2': ['###.', '...#', '.##.', '#...', '####'],
+        '3': ['###.', '...#', '.##.', '...#', '###.'],
+        '4': ['#..#', '#..#', '####', '...#', '...#'],
+        '5': ['####', '#...', '###.', '...#', '###.'],
+        '6': ['.###', '#...', '###.', '#..#', '.##.'],
+        '7': ['####', '...#', '..#.', '.#..', '.#..'],
+        '8': ['.##.', '#..#', '.##.', '#..#', '.##.'],
+        '9': ['.##.', '#..#', '.###', '...#', '###.'],
+        ' ': ['...', '...', '...', '...', '...'],
+        '.': ['...', '...', '...', '...', '##.'],
+        '!': ['##.', '##.', '##.', '...', '##.'],
+        '-': ['....', '....', '####', '....', '....'],
+        '_': ['....', '....', '....', '....', '####'],
+      },
+    };
+
+    /**
+     * ==========================================================================
+     * 2. APPLICATION STATE & DEFAULTS (Matching generate.js --paint YEAR:TEXT)
+     * ==========================================================================
+     */
+    const DEFAULT_YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018];
+    const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    const state = {
+      availableYears: [...DEFAULT_YEARS],
+      paints: [
+        { year: 2025, text: 'HELLO' },
+        { year: 2024, text: 'teKha' },
+        { year: 2023, text: 'CODE' },
+      ],
+      noiseYears: new Set([2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018]),
+      font: 'block',
+      selectedYear: 2024,
+      allYearsStack: true,        // Default to All Years Stack view
+      noiseChance: 0.35,          // 35% default for noise years
+      paintedBgNoiseChance: 0.05, // 5% default for non-painted cells in painted year
+      noiseCommitsMin: 1,
+      noiseCommitsMax: 6,
+      textCommitsMin: 6,
+      textCommitsMax: 12,
+      noiseSeed: 1,
+      theme: 'dark',
+      highlightMask: false,
+      cliMode: 'preview',         // 'preview' | 'generate'
+      customColors: {},           // year -> { YYYY-MM-DD: green level 1-4 }
+    };
+
+    // Cache year grids since calendar dates for a year never change
+    const yearGridCache = new Map();
+
+    function getCustomColorMap(year) {
+      if (!state.customColors[year]) state.customColors[year] = {};
+      return state.customColors[year];
+    }
+
+    function getCustomLevel(year, dateKey) {
+      const level = parseInt(state.customColors[year] && state.customColors[year][dateKey], 10);
+      return level >= 1 && level <= 4 ? level : 0;
+    }
+
+    function representativeCommits(level) {
+      return { 1: 1, 2: 3, 3: 5, 4: 8 }[level] || 0;
+    }
+
+    /**
+     * ==========================================================================
+     * 3. UTC CALENDAR GRID & PIXEL TEXT RENDERING ENGINE (generate.js parity)
+     * ==========================================================================
+     */
+    function startOfDayUTC(year, monthIndex, day) {
+      return new Date(Date.UTC(year, monthIndex, day, 12, 0, 0));
+    }
+
+    function addDays(d, days) {
+      const n = new Date(d.getTime());
+      n.setUTCDate(n.getUTCDate() + days);
+      return n;
+    }
+
+    function getYearGrid(year) {
+      if (yearGridCache.has(year)) {
+        return yearGridCache.get(year);
+      }
+
+      const jan1 = startOfDayUTC(year, 0, 1);
+      const dayOfWeek = jan1.getUTCDay(); // 0=Sun
+      const gridStart = addDays(jan1, -dayOfWeek);
+
+      const cells = [];
+      const byDate = new Map();
+      const monthFirstCols = Array(12).fill(null);
+
+      for (let col = 0; col < 53; col++) {
+        for (let row = 0; row < 7; row++) {
+          const date = addDays(gridStart, col * 7 + row);
+          if (date.getUTCFullYear() !== year) continue;
+          const key = date.toISOString().slice(0, 10);
+          const cell = { col, row, date, key };
+          cells.push(cell);
+          byDate.set(key, cell);
+
+          const m = date.getUTCMonth();
+          if (monthFirstCols[m] === null) {
+            monthFirstCols[m] = col;
+          }
+        }
+      }
+
+      const result = { gridStart, cells, byDate, monthFirstCols };
+      yearGridCache.set(year, result);
+      return result;
+    }
+
+    function getGlyph(ch, fontName) {
+      const fontMap = FONTS[fontName] || FONTS.block;
+      if (fontMap[ch]) return fontMap[ch];
+      const upper = ch.toUpperCase();
+      const lower = ch.toLowerCase();
+      if (fontMap[upper]) return fontMap[upper];
+      if (fontMap[lower]) return fontMap[lower];
+      return null;
+    }
+
+    function renderText(text, fontName) {
+      const glyphs = [];
+      const unsupported = [];
+
+      for (const ch of text) {
+        const g = getGlyph(ch, fontName);
+        if (g) {
+          glyphs.push(g);
+        } else if (!unsupported.includes(ch)) {
+          unsupported.push(ch);
+        }
+      }
+
+      const height = 5;
+      const rows = Array.from({ length: height }, () => '');
+      glyphs.forEach((g, i) => {
+        for (let r = 0; r < height; r++) rows[r] += g[r];
+        if (i < glyphs.length - 1) {
+          for (let r = 0; r < height; r++) rows[r] += '.';
+        }
+      });
+
+      return { rows, unsupported };
+    }
+
+    function getTextCells(year, text, fontName) {
+      const { cells } = getYearGrid(year);
+      const { rows: pattern, unsupported } = renderText(text, fontName);
+      const patternWidth = pattern[0].length;
+      const patternHeight = pattern.length; // 5
+
+      // Center horizontally within the year's 53 columns
+      const startCol = Math.max(0, Math.floor((53 - patternWidth) / 2));
+      // Place vertically on rows 1-5 (Mon-Fri)
+      const startRow = 1;
+
+      const cellByPos = new Map();
+      for (const cell of cells) {
+        cellByPos.set(`${cell.col},${cell.row}`, cell.key);
+      }
+
+      const painted = new Set();
+      for (let r = 0; r < patternHeight; r++) {
+        for (let c = 0; c < patternWidth; c++) {
+          if (pattern[r][c] !== '#') continue;
+          const col = startCol + c;
+          const row = startRow + r;
+          const key = cellByPos.get(`${col},${row}`);
+          if (key) {
+            painted.add(key);
+          }
+        }
+      }
+
+      return { painted, pattern, patternWidth, startCol, startRow, unsupported };
+    }
+
+    /**
+     * ==========================================================================
+     * 4. DETERMINISTIC SEEDED NOISE & GITHUB LEVEL QUANTIZATION
+     * ==========================================================================
+     */
+    function hashString32(str) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function mulberry32(seed) {
+      let t = seed >>> 0;
+      return function () {
+        t += 0x6D2B79F5;
+        let r = Math.imul(t ^ (t >>> 15), 1 | t);
+        r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+        return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function getCellRandoms(seed, year, dateKey) {
+      const rng = mulberry32(hashString32(`${seed}:${year}:${dateKey}`));
+      return {
+        uActive: rng(),
+        uTextCount: rng(),
+        uNoiseCount: rng(),
+      };
+    }
+
+    function getCommitLevel(commits) {
+      if (commits <= 0) return 0;
+      if (commits <= 2) return 1;
+      if (commits <= 4) return 2;
+      if (commits <= 7) return 3;
+      return 4;
+    }
+
+    /**
+     * Compute full contribution dataset for a specific year
+     */
+    function computeYearData(year) {
+      const grid = getYearGrid(year);
+      const paintEntry = state.paints.find(p => p.year === year);
+      const isTextYear = Boolean(paintEntry);
+      const isNoiseYear = !isTextYear && state.noiseYears.has(year);
+
+      const textData = isTextYear
+        ? getTextCells(year, paintEntry.text, state.font)
+        : { painted: new Set(), patternWidth: 0, startCol: 0, unsupported: [] };
+
+      let totalCommits = 0;
+      const cellMap = new Map(); // "col,row" -> cellData
+
+      for (const cell of grid.cells) {
+        const rnd = getCellRandoms(state.noiseSeed, year, cell.key);
+        let commits = 0;
+        let kind = 'empty'; // 'text' | 'noise' | 'empty'
+
+        if (isTextYear) {
+          if (textData.painted.has(cell.key)) {
+            const min = state.textCommitsMin;
+            const max = Math.max(min, state.textCommitsMax);
+            commits = min + Math.floor(rnd.uTextCount * (max - min + 1));
+            kind = 'text';
+          } else if (rnd.uActive < state.paintedBgNoiseChance) {
+            // Matching generate.js: light background noise (1 commit)
+            commits = 1;
+            kind = 'noise';
+          }
+        } else if (isNoiseYear) {
+          if (rnd.uActive < state.noiseChance) {
+            const min = state.noiseCommitsMin;
+            const max = Math.max(min, state.noiseCommitsMax);
+            commits = min + Math.floor(rnd.uNoiseCount * (max - min + 1));
+            kind = 'noise';
+          }
+        }
+
+        const customLevel = getCustomLevel(year, cell.key);
+        if (customLevel > 0) {
+          commits = representativeCommits(customLevel);
+          kind = 'custom';
+        }
+
+        totalCommits += commits;
+        const level = customLevel > 0 ? customLevel : getCommitLevel(commits);
+        cellMap.set(`${cell.col},${cell.row}`, {
+          ...cell,
+          commits,
+          level,
+          kind,
+          isTextYear,
+          customLevel,
+        });
+      }
+
+      return {
+        year,
+        isTextYear,
+        isNoiseYear,
+        paintedText: paintEntry ? paintEntry.text : '',
+        totalCommits,
+        monthFirstCols: grid.monthFirstCols,
+        cellMap,
+        textData,
+      };
+    }
+
+    /**
+     * ==========================================================================
+     * 5. DOM RENDERING FUNCTIONS
+     * ==========================================================================
+     */
+    function formatHumanDate(dateObj) {
+      const m = MONTH_NAMES[dateObj.getUTCMonth()];
+      const d = dateObj.getUTCDate();
+      const y = dateObj.getUTCFullYear();
+      const w = WEEKDAY_NAMES[dateObj.getUTCDay()];
+      return `${w}, ${m} ${d}, ${y}`;
+    }
+
+    function buildYearCardHTML(yearData) {
+      const { year, isTextYear, isNoiseYear, paintedText, totalCommits, monthFirstCols, cellMap, textData } = yearData;
+      const formattedCommits = totalCommits.toLocaleString();
+
+      // Build Month Header Cells across 53 columns (grid col 2..54)
+      let monthLabelsHTML = '';
+      let lastCol = -4;
+      for (let m = 0; m < 12; m++) {
+        const col = monthFirstCols[m];
+        if (col !== null && col - lastCol >= 3 && col <= 50) {
+          monthLabelsHTML += `<div class="contrib-month-label" style="grid-row: 1; grid-column: ${col + 2} / span 3;">${MONTH_NAMES[m]}</div>`;
+          lastCol = col;
+        }
+      }
+
+      // Weekday Labels on rows 2, 4, 6 (Mon=row 1, Wed=row 3, Fri=row 5; +2 offset for header row)
+      const weekdayLabelsHTML = `
+        <div class="contrib-day-label" style="grid-row: 3; grid-column: 1;">Mon</div>
+        <div class="contrib-day-label" style="grid-row: 5; grid-column: 1;">Wed</div>
+        <div class="contrib-day-label" style="grid-row: 7; grid-column: 1;">Fri</div>
+      `;
+
+      // 53 x 7 Matrix Cells
+      let cellsHTML = '';
+      for (let col = 0; col < 53; col++) {
+        for (let row = 0; row < 7; row++) {
+          const gridCol = col + 2;
+          const gridRow = row + 2;
+          const item = cellMap.get(`${col},${row}`);
+          if (!item) {
+            cellsHTML += `<div class="contrib-cell" data-valid="0" style="grid-row: ${gridRow}; grid-column: ${gridCol};"></div>`;
+          } else {
+            cellsHTML += `<div class="contrib-cell" data-valid="1" data-level="${item.level}" data-kind="${item.kind}" data-key="${item.key}" data-commits="${item.commits}" data-human="${formatHumanDate(item.date)}" style="grid-row: ${gridRow}; grid-column: ${gridCol};"></div>`;
+          }
+        }
+      }
+
+      let roleBadge = '';
+      if (isTextYear) {
+        roleBadge = `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full border" style="background-color: var(--accent-subtle); border-color: var(--accent-emphasis); color: var(--accent-emphasis);">Painted: "${escapeHTML(paintedText)}"</span>`;
+      } else if (isNoiseYear) {
+        roleBadge = `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full border" style="background-color: var(--bg-subtle); border-color: var(--border-default); color: var(--text-secondary);">Noise Year</span>`;
+      } else {
+        roleBadge = `<span class="text-[11px] font-medium px-2 py-0.5 rounded-full border" style="background-color: var(--bg-inset); border-color: var(--border-muted); color: var(--text-muted);">Empty Year</span>`;
+      }
+
+      const footerStatus = isTextYear
+        ? `Rendering <strong>"${escapeHTML(paintedText)}"</strong> in <strong>${state.font}</strong> font (${textData.patternWidth}/53 cols &bull; ${textData.painted.size} pixels)`
+        : isNoiseYear
+        ? `Random noise at ${Math.round(state.noiseChance * 100)}% daily probability`
+        : `Excluded from noise &amp; paint`;
+
+      return `
+        <article class="gh-card rounded-lg p-4 sm:p-5 space-y-3" data-card-year="${year}">
+          <!-- Graph Card Header -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm sm:text-base font-normal">
+              <strong class="font-semibold">${formattedCommits}</strong> contributions in ${year}
+            </h2>
+            <div class="flex items-center gap-2">
+              ${roleBadge}
+            </div>
+          </div>
+
+          <!-- 53x7 Contribution Matrix -->
+          <div class="contrib-scroll-area">
+            <div class="contrib-matrix-wrapper ${state.highlightMask ? 'highlight-mask' : ''}">
+              ${monthLabelsHTML}
+              ${weekdayLabelsHTML}
+              ${cellsHTML}
+            </div>
+          </div>
+
+          <!-- Graph Card Footer & Legend -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs" style="color: var(--text-secondary);">
+            <span class="text-[11px]" style="color: var(--text-muted);">${footerStatus}</span>
+            <div class="flex items-center gap-1.5 ml-auto">
+              <span class="text-[11px]">Less</span>
+              <span class="legend-square" style="background-color: var(--contrib-0);" title="0 commits"></span>
+              <span class="legend-square" style="background-color: var(--contrib-1);" title="1-2 commits"></span>
+              <span class="legend-square" style="background-color: var(--contrib-2);" title="3-4 commits"></span>
+              <span class="legend-square" style="background-color: var(--contrib-3);" title="5-7 commits"></span>
+              <span class="legend-square" style="background-color: var(--contrib-4);" title="8+ commits"></span>
+              <span class="text-[11px]">More</span>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function escapeHTML(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderGraphs() {
+      const container = document.getElementById('graphs-container');
+      const yearsToRender = state.allYearsStack ? state.availableYears : [state.selectedYear];
+
+      let html = '';
+      for (const y of yearsToRender) {
+        const yearData = computeYearData(y);
+        html += buildYearCardHTML(yearData);
+      }
+      container.innerHTML = html;
+    }
+
+    /**
+     * Render Multi-Year Painted Text List (--paint YEAR:TEXT)
+     */
+    function renderPaintsList() {
+      const container = document.getElementById('paints-list-container');
+      const sortedPaints = [...state.paints].sort((a, b) => b.year - a.year);
+
+      if (sortedPaints.length === 0) {
+        container.innerHTML = `
+          <div class="gh-subtle rounded-lg p-4 text-center text-xs" style="color: var(--text-secondary);">
+            No painted text years active. Select a year above and click <strong>+ Add Year</strong> to paint text.
+          </div>
+        `;
+      } else {
+        container.innerHTML = sortedPaints.map(paint => {
+          const textData = getTextCells(paint.year, paint.text, state.font);
+          const width = textData.patternWidth;
+          const pct = Math.min(100, Math.round((width / 53) * 100));
+
+          let meterColor = 'var(--success-fg)';
+          let widthTextColor = 'var(--text-secondary)';
+          if (width > 53) {
+            meterColor = 'var(--danger-fg)';
+            widthTextColor = 'var(--danger-fg)';
+          } else if (width >= 45) {
+            meterColor = 'var(--warning-fg)';
+            widthTextColor = 'var(--warning-fg)';
+          }
+
+          const overflowWarning = width > 53
+            ? `<p class="text-[11px] mt-1.5 flex items-center gap-1" style="color: var(--danger-fg);">
+                <span>Warning: ${width} cols exceeds 53 weeks by ${width - 53} cols (right side clips).</span>
+               </p>`
+            : '';
+
+          const glyphWarning = textData.unsupported.length > 0
+            ? `<p class="text-[11px] mt-1 flex items-center gap-1" style="color: var(--warning-fg);">
+                <span>Skipped unsupported glyph(s) in "${state.font}": ${textData.unsupported.map(c => `"${escapeHTML(c)}"`).join(', ')}</span>
+               </p>`
+            : '';
+
+          return `
+            <div class="gh-subtle rounded-lg p-3 transition-colors" data-paint-row="${paint.year}">
+              <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <!-- Year Badge / Focus Button -->
+                <button
+                  type="button"
+                  data-focus-year="${paint.year}"
+                  class="paint-focus-btn px-2.5 py-1.5 rounded-md text-xs font-mono-code font-semibold shrink-0 cursor-pointer transition-opacity hover:opacity-85"
+                  style="background-color: var(--accent-primary); color: #ffffff;"
+                  title="Focus ${paint.year} in Single Year view"
+                >
+                  ${paint.year}
+                </button>
+
+                <!-- Live Text Input -->
+                <input
+                  type="text"
+                  data-paint-input="${paint.year}"
+                  value="${escapeHTML(paint.text)}"
+                  maxlength="40"
+                  placeholder="Type text for ${paint.year}..."
+                  autocomplete="off"
+                  spellcheck="false"
+                  class="gh-input flex-1 min-w-[140px] rounded-md px-3 py-1.5 text-sm font-mono-code font-medium"
+                />
+
+                <!-- Per-Year Column Width Meter -->
+                <div class="flex items-center gap-2 shrink-0 ml-auto sm:ml-0">
+                  <span data-width-label="${paint.year}" class="text-[11px] font-mono-code w-16 text-right" style="color: ${widthTextColor};">${width}/53 cols</span>
+                  <div class="w-14 h-1.5 rounded-full overflow-hidden hidden sm:block" style="background-color: var(--bg-inset); border: 1px solid var(--border-default);">
+                    <div data-width-bar="${paint.year}" class="h-full rounded-full transition-all duration-150" style="width: ${pct}%; background-color: ${meterColor};"></div>
+                  </div>
+
+                  <!-- Remove Painted Year Button -->
+                  <button
+                    type="button"
+                    data-remove-paint="${paint.year}"
+                    class="gh-btn p-1.5 rounded-md text-xs leading-none"
+                    title="Remove ${paint.year} painted text layer"
+                    aria-label="Remove ${paint.year}"
+                  >
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor" style="color: var(--text-secondary);">
+                      <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div data-paint-warnings="${paint.year}">
+                ${overflowWarning}
+                ${glyphWarning}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Populate Add Year Dropdown with unpainted years (2008-2027)
+      const paintedSet = new Set(state.paints.map(p => p.year));
+      const allSelectableYears = Array.from(
+        new Set([...state.availableYears, ...Array.from({ length: 20 }, (_, i) => 2027 - i)])
+      ).sort((a, b) => b - a);
+      const unpaintedYears = allSelectableYears.filter(y => !paintedSet.has(y));
+      const selectAdd = document.getElementById('select-add-year');
+      const btnAdd = document.getElementById('btn-add-paint');
+      if (unpaintedYears.length === 0) {
+        selectAdd.innerHTML = `<option value="">No years left</option>`;
+        selectAdd.disabled = true;
+        if (btnAdd) btnAdd.disabled = true;
+      } else {
+        selectAdd.disabled = false;
+        if (btnAdd) btnAdd.disabled = false;
+        selectAdd.innerHTML = unpaintedYears
+          .map(y => `<option value="${y}">${y}</option>`)
+          .join('');
+      }
+    }
+
+    /**
+     * Lightweight in-place update for a single paint row's width meter & warnings
+     * so typing inside the input never loses focus or cursor position
+     */
+    function updateSinglePaintRowMetrics(year, text) {
+      const textData = getTextCells(year, text, state.font);
+      const width = textData.patternWidth;
+      const pct = Math.min(100, Math.round((width / 53) * 100));
+
+      let meterColor = 'var(--success-fg)';
+      let widthTextColor = 'var(--text-secondary)';
+      if (width > 53) {
+        meterColor = 'var(--danger-fg)';
+        widthTextColor = 'var(--danger-fg)';
+      } else if (width >= 45) {
+        meterColor = 'var(--warning-fg)';
+        widthTextColor = 'var(--warning-fg)';
+      }
+
+      const labelEl = document.querySelector(`[data-width-label="${year}"]`);
+      const barEl = document.querySelector(`[data-width-bar="${year}"]`);
+      const warnEl = document.querySelector(`[data-paint-warnings="${year}"]`);
+
+      if (labelEl) {
+        labelEl.textContent = `${width}/53 cols`;
+        labelEl.style.color = widthTextColor;
+      }
+      if (barEl) {
+        barEl.style.width = `${pct}%`;
+        barEl.style.backgroundColor = meterColor;
+      }
+      if (warnEl) {
+        const overflowWarning = width > 53
+          ? `<p class="text-[11px] mt-1.5 flex items-center gap-1" style="color: var(--danger-fg);">
+              <span>Warning: ${width} cols exceeds 53 weeks by ${width - 53} cols (right side clips).</span>
+             </p>`
+          : '';
+        const glyphWarning = textData.unsupported.length > 0
+          ? `<p class="text-[11px] mt-1 flex items-center gap-1" style="color: var(--warning-fg);">
+              <span>Skipped unsupported glyph(s) in "${state.font}": ${textData.unsupported.map(c => `"${escapeHTML(c)}"`).join(', ')}</span>
+             </p>`
+          : '';
+        warnEl.innerHTML = overflowWarning + glyphWarning;
+      }
+    }
+
+    /**
+     * Render Noise Years Toggle Pills (2018-2026+)
+     */
+    function renderNoiseYearPills() {
+      const container = document.getElementById('noise-years-pills');
+      const paintedSet = new Set(state.paints.map(p => p.year));
+
+      container.innerHTML = state.availableYears.map(year => {
+        const isPainted = paintedSet.has(year);
+        const isNoise = !isPainted && state.noiseYears.has(year);
+
+        if (isPainted) {
+          return `
+            <span
+              class="px-2.5 py-1 rounded-md text-xs font-mono-code font-medium border flex items-center gap-1.5 select-none"
+              style="background-color: var(--accent-subtle); border-color: var(--accent-emphasis); color: var(--accent-emphasis);"
+              title="${year} is painted with text (automatically excluded from noise)"
+            >
+              <span>${year}</span>
+              <span class="text-[10px] uppercase tracking-wider opacity-85">Text</span>
+            </span>
+          `;
+        }
+
+        if (isNoise) {
+          return `
+            <button
+              type="button"
+              data-toggle-noise-year="${year}"
+              class="px-2.5 py-1 rounded-md text-xs font-mono-code font-medium border flex items-center gap-1.5 cursor-pointer transition-colors"
+              style="background-color: var(--bg-subtle); border-color: var(--success-fg); color: var(--text-primary);"
+              title="Click to disable random noise for ${year}"
+            >
+              <span class="w-1.5 h-1.5 rounded-full" style="background-color: var(--contrib-3);"></span>
+              <span>${year}</span>
+            </button>
+          `;
+        }
+
+        return `
+          <button
+            type="button"
+            data-toggle-noise-year="${year}"
+            class="px-2.5 py-1 rounded-md text-xs font-mono-code border flex items-center gap-1.5 cursor-pointer transition-colors opacity-65 hover:opacity-100"
+            style="background-color: var(--bg-inset); border-color: var(--border-default); color: var(--text-muted);"
+            title="Click to enable random noise for ${year}"
+          >
+            <span>${year}</span>
+          </button>
+        `;
+      }).join('');
+
+      // Update summary counter
+      const activeNoiseCount = state.availableYears.filter(y => !paintedSet.has(y) && state.noiseYears.has(y)).length;
+      document.getElementById('summary-stats-label').textContent =
+        `${state.paints.length} painted year${state.paints.length === 1 ? '' : 's'} • ${activeNoiseCount} noise year${activeNoiseCount === 1 ? '' : 's'}`;
+    }
+
+    function renderYearTabs() {
+      const sidebar = document.getElementById('year-sidebar');
+      sidebar.classList.toggle('hidden', state.allYearsStack);
+
+      const paintedSet = new Set(state.paints.map(p => p.year));
+      const container = document.getElementById('year-tabs-container');
+      container.innerHTML = state.availableYears.map(year => {
+        const isSelected = !state.allYearsStack && state.selectedYear === year;
+        const isTextYear = paintedSet.has(year);
+        const isNoiseYear = !isTextYear && state.noiseYears.has(year);
+        const dotColor = isSelected
+          ? '#ffffff'
+          : isTextYear
+          ? 'var(--contrib-4)'
+          : isNoiseYear
+          ? 'var(--contrib-2)'
+          : 'var(--border-default)';
+
+        return `
+          <button
+            type="button"
+            role="tab"
+            aria-selected="${isSelected}"
+            data-year="${year}"
+            class="year-tab shrink-0 ${isSelected ? 'active' : ''}"
+          >
+            <span>${year}</span>
+            <span class="w-2 h-2 rounded-full inline-block" style="background-color: ${dotColor};" title="${isTextYear ? 'Painted Text Year' : isNoiseYear ? 'Noise Year' : 'Empty Year'}"></span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Render Mini Visual Pixel Previews inside the 3 Font Selector Cards
+     */
+    function renderFontMiniPreviews() {
+      const sampleByFont = {
+        block: 'Ab',
+        simple: 'AB',
+        bold: 'AB',
+      };
+
+      document.querySelectorAll('.mini-font-preview').forEach(el => {
+        const fontName = el.getAttribute('data-preview-font');
+        const { rows } = renderText(sampleByFont[fontName], fontName);
+        const cols = rows[0].length;
+
+        let gridHTML = `<div style="display: inline-grid; grid-template-columns: repeat(${cols}, 5px); grid-template-rows: repeat(5, 5px); gap: 1.5px;">`;
+        for (let r = 0; r < 5; r++) {
+          for (let c = 0; c < cols; c++) {
+            const active = rows[r][c] === '#';
+            gridHTML += `<span style="width: 5px; height: 5px; border-radius: 1px; background-color: ${active ? 'var(--contrib-4)' : 'var(--contrib-0)'};"></span>`;
+          }
+        }
+        gridHTML += '</div>';
+        el.innerHTML = gridHTML;
+      });
+    }
+
+    function updateFontSwitcherUI() {
+      document.querySelectorAll('.font-option').forEach(btn => {
+        const fontName = btn.getAttribute('data-font');
+        const badge = btn.querySelector('.font-badge');
+        if (fontName === state.font) {
+          btn.style.borderColor = 'var(--accent-emphasis)';
+          btn.style.boxShadow = '0 0 0 1px var(--accent-emphasis)';
+          badge.style.backgroundColor = 'var(--accent-primary)';
+          badge.style.color = '#ffffff';
+        } else {
+          btn.style.borderColor = 'var(--border-default)';
+          btn.style.boxShadow = 'none';
+          badge.style.backgroundColor = 'var(--bg-inset)';
+          badge.style.color = 'var(--text-secondary)';
+        }
+      });
+    }
+
+    /**
+     * Update Live Generated CLI Command Bar
+     */
+    function formatCliTextArg(text) {
+      if (text === '') return '""';
+      if (/^[a-zA-Z0-9_.-]+$/.test(text)) return text;
+      return `"${text.replace(/"/g, '\\"')}"`;
+    }
+
+    function updateCLICommand() {
+      const sortedPaints = [...state.paints].sort((a, b) => b.year - a.year);
+      const paintedSet = new Set(sortedPaints.map(p => p.year));
+
+      const paintFlags = sortedPaints.map(p => `--paint ${p.year}:${formatCliTextArg(p.text)}`);
+      const activeNoiseYears = state.availableYears
+        .filter(y => !paintedSet.has(y) && state.noiseYears.has(y))
+        .sort((a, b) => a - b);
+
+      const flags = [
+        ...paintFlags,
+        `--noise-years ${activeNoiseYears.join(',') || 'none'}`,
+        `--font ${state.font}`,
+      ];
+
+      if (state.cliMode === 'preview') {
+        const cmd = `node generate.js --preview ${flags.join(' ')}`;
+        document.getElementById('cli-command-output').textContent = cmd;
+      } else {
+        const fullFlags = [
+          ...flags,
+          `--text-commits-min ${state.textCommitsMin}`,
+          `--text-commits-max ${state.textCommitsMax}`,
+          `--noise-chance ${state.noiseChance.toFixed(2)}`,
+        ];
+        const cmd = `node generate.js ${fullFlags.join(' ')}`;
+        document.getElementById('cli-command-output').textContent = cmd;
+      }
+    }
+
+    function updateViewModeButtons() {
+      const btnStack = document.getElementById('btn-view-stack');
+      const btnSingle = document.getElementById('btn-view-single');
+      if (state.allYearsStack) {
+        btnStack.style.backgroundColor = 'var(--accent-primary)';
+        btnStack.style.color = '#ffffff';
+        btnSingle.style.backgroundColor = 'transparent';
+        btnSingle.style.color = 'var(--text-secondary)';
+      } else {
+        btnSingle.style.backgroundColor = 'var(--accent-primary)';
+        btnSingle.style.color = '#ffffff';
+        btnStack.style.backgroundColor = 'transparent';
+        btnStack.style.color = 'var(--text-secondary)';
+      }
+    }
+
+    function syncAllUI() {
+      updateViewModeButtons();
+      renderPaintsList();
+      renderNoiseYearPills();
+      renderYearTabs();
+      updateFontSwitcherUI();
+      renderGraphs();
+      updateCLICommand();
+    }
+
+    /**
+     * ==========================================================================
+     * 6. TOOLTIP INTERACTION (Hover & Touch)
+     * ==========================================================================
+     */
+    const tooltipEl = document.getElementById('gh-tooltip');
+
+    function showTooltipForCell(cellEl) {
+      const commits = parseInt(cellEl.getAttribute('data-commits'), 10);
+      const key = cellEl.getAttribute('data-key');
+      const human = cellEl.getAttribute('data-human');
+      const kind = cellEl.getAttribute('data-kind');
+
+      const countLabel = commits === 0
+        ? 'No contributions'
+        : `${commits} contribution${commits === 1 ? '' : 's'}`;
+
+      let kindBadge = '';
+      if (kind === 'custom') {
+        kindBadge = `<span style="color: #79c0ff; font-weight: 600;">Custom color</span>`;
+      } else if (kind === 'text') {
+        kindBadge = `<span style="color: #58a6ff; font-weight: 600;">Painted Text</span>`;
+      } else if (kind === 'noise') {
+        kindBadge = `<span style="color: #3fb950; font-weight: 500;">Noise</span>`;
+      } else {
+        kindBadge = `<span style="color: #8b949e;">Empty</span>`;
+      }
+
+      tooltipEl.innerHTML = `
+        <div class="font-semibold">${countLabel} <span style="opacity: 0.75; font-weight: 400;">on ${human}</span></div>
+        <div class="flex items-center justify-between gap-3 text-[11px] mt-0.5" style="color: #c9d1d9;">
+          <span class="font-mono-code">${key}</span>
+          <span>${kindBadge}</span>
+        </div>
+      `;
+
+      const rect = cellEl.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const topY = rect.top;
+
+      tooltipEl.style.left = `${centerX}px`;
+      tooltipEl.style.top = `${topY}px`;
+      tooltipEl.classList.add('visible');
+    }
+
+    function hideTooltip() {
+      tooltipEl.classList.remove('visible');
+    }
+
+    let paintDrag = null;
+
+    function getCellYear(cellEl) {
+      const card = cellEl.closest('[data-card-year]');
+      return card ? parseInt(card.getAttribute('data-card-year'), 10) : NaN;
+    }
+
+    function setCustomLevel(year, dateKey, level) {
+      const map = getCustomColorMap(year);
+      if (level === 0) {
+        delete map[dateKey];
+      } else {
+        map[dateKey] = level;
+      }
+    }
+
+    function cycleCustomLevel(year, dateKey, reverse) {
+      const current = getCustomLevel(year, dateKey);
+      const next = reverse
+        ? (current <= 1 ? 4 : current - 1)
+        : (current >= 4 ? 0 : current + 1);
+      setCustomLevel(year, dateKey, next);
+      renderGraphs();
+      return next;
+    }
+
+    function refreshCellTooltip(year, dateKey) {
+      const freshCell = document.querySelector(
+        `[data-card-year="${year}"] .contrib-cell[data-key="${dateKey}"]`
+      );
+      if (freshCell) showTooltipForCell(freshCell);
+    }
+
+    document.getElementById('graphs-container').addEventListener('mouseover', (e) => {
+      const cell = e.target.closest('.contrib-cell[data-valid="1"]');
+      if (cell) {
+        showTooltipForCell(cell);
+        if (paintDrag && paintDrag.active) {
+          const year = getCellYear(cell);
+          const dateKey = cell.getAttribute('data-key');
+          if (Number.isInteger(year) && dateKey && getCustomLevel(year, dateKey) !== paintDrag.level) {
+            setCustomLevel(year, dateKey, paintDrag.level);
+            renderGraphs();
+          }
+        }
+      } else {
+        hideTooltip();
+      }
+    });
+
+    document.getElementById('graphs-container').addEventListener('mouseout', (e) => {
+      if (!e.relatedTarget || !e.relatedTarget.closest('.contrib-cell[data-valid="1"]')) {
+        hideTooltip();
+      }
+    });
+
+    document.getElementById('graphs-container').addEventListener('click', (e) => {
+      const cell = e.target.closest('.contrib-cell[data-valid="1"]');
+      if (cell) {
+        showTooltipForCell(cell);
+      } else {
+        hideTooltip();
+      }
+    });
+
+    // Click/drag painting: left-click cycles green levels, Shift+click erases,
+    // right-click clears a single cell. Dragging paints the active level.
+    document.getElementById('graphs-container').addEventListener('pointerdown', (e) => {
+      const cell = e.target.closest('.contrib-cell[data-valid="1"]');
+      if (!cell || e.button !== 0) return;
+      const year = getCellYear(cell);
+      const dateKey = cell.getAttribute('data-key');
+      if (!Number.isInteger(year) || !dateKey) return;
+
+      let level;
+      if (e.shiftKey) {
+        setCustomLevel(year, dateKey, 0);
+        level = 0;
+        renderGraphs();
+      } else {
+        level = cycleCustomLevel(year, dateKey, e.altKey);
+      }
+      paintDrag = { active: true, level };
+      refreshCellTooltip(year, dateKey);
+    });
+
+    document.getElementById('graphs-container').addEventListener('contextmenu', (e) => {
+      const cell = e.target.closest('.contrib-cell[data-valid="1"]');
+      if (!cell) return;
+      e.preventDefault();
+      const year = getCellYear(cell);
+      const dateKey = cell.getAttribute('data-key');
+      if (!Number.isInteger(year) || !dateKey) return;
+      setCustomLevel(year, dateKey, 0);
+      renderGraphs();
+      refreshCellTooltip(year, dateKey);
+    });
+
+    window.addEventListener('pointerup', () => { paintDrag = null; });
+    window.addEventListener('pointercancel', () => { paintDrag = null; });
+    window.addEventListener('scroll', hideTooltip, { passive: true });
+
+    /**
+     * ==========================================================================
+     * 7. EVENT LISTENERS & CONTROLS WIRING
+     * ==========================================================================
+     */
+    // Live Text Editing inside Multi-Year Paint List
+    document.getElementById('paints-list-container').addEventListener('input', (e) => {
+      const input = e.target.closest('[data-paint-input]');
+      if (!input) return;
+      const year = parseInt(input.getAttribute('data-paint-input'), 10);
+      const entry = state.paints.find(p => p.year === year);
+      if (!entry) return;
+      entry.text = input.value;
+      updateSinglePaintRowMetrics(year, entry.text);
+      renderGraphs();
+      updateCLICommand();
+    });
+
+    // Click Actions inside Multi-Year Paint List (Remove or Focus Year)
+    document.getElementById('paints-list-container').addEventListener('click', (e) => {
+      const removeBtn = e.target.closest('[data-remove-paint]');
+      if (removeBtn) {
+        const year = parseInt(removeBtn.getAttribute('data-remove-paint'), 10);
+        state.paints = state.paints.filter(p => p.year !== year);
+        delete state.customColors[year];
+        syncAllUI();
+        return;
+      }
+
+      const focusBtn = e.target.closest('[data-focus-year]');
+      if (focusBtn) {
+        const year = parseInt(focusBtn.getAttribute('data-focus-year'), 10);
+        state.selectedYear = year;
+        state.allYearsStack = false;
+        syncAllUI();
+      }
+    });
+
+    // Add Painted Year Button
+    document.getElementById('btn-add-paint').addEventListener('click', () => {
+      const selectAdd = document.getElementById('select-add-year');
+      const chosenYear = parseInt(selectAdd.value, 10);
+
+      if (!Number.isInteger(chosenYear)) return;
+
+      if (!state.availableYears.includes(chosenYear)) {
+        state.availableYears.push(chosenYear);
+        state.availableYears.sort((a, b) => b - a);
+      }
+
+      if (!state.paints.some(p => p.year === chosenYear)) {
+        state.paints.push({ year: chosenYear, text: 'SHIP' });
+      }
+
+      state.selectedYear = chosenYear;
+      syncAllUI();
+    });
+
+    // Multi-Year Quick Presets
+    document.querySelectorAll('.multi-preset-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const preset = chip.getAttribute('data-multi-preset');
+        if (preset === 'default') {
+          state.paints = [
+            { year: 2025, text: 'HELLO' },
+            { year: 2024, text: 'teKha' },
+            { year: 2023, text: 'CODE' },
+          ];
+        } else if (preset === 'ship') {
+          state.paints = [
+            { year: 2026, text: 'SHIP' },
+            { year: 2025, text: 'FAST' },
+          ];
+        } else if (preset === 'git') {
+          state.paints = [
+            { year: 2025, text: 'GIT' },
+            { year: 2024, text: 'ART' },
+            { year: 2023, text: '2023' },
+          ];
+        }
+        syncAllUI();
+      });
+    });
+
+    // Toggle Noise Years Pills
+    document.getElementById('noise-years-pills').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-toggle-noise-year]');
+      if (!btn) return;
+      const year = parseInt(btn.getAttribute('data-toggle-noise-year'), 10);
+      if (state.noiseYears.has(year)) {
+        state.noiseYears.delete(year);
+      } else {
+        state.noiseYears.add(year);
+      }
+      renderNoiseYearPills();
+      renderYearTabs();
+      renderGraphs();
+      updateCLICommand();
+    });
+
+    // Font Switcher
+    document.querySelectorAll('.font-option').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.font = btn.getAttribute('data-font');
+        renderPaintsList();
+        updateFontSwitcherUI();
+        renderGraphs();
+        updateCLICommand();
+      });
+    });
+
+    // Year Tabs Click (Single Year Focus Sidebar)
+    document.getElementById('year-tabs-container').addEventListener('click', (e) => {
+      const tab = e.target.closest('.year-tab');
+      if (!tab) return;
+      state.selectedYear = parseInt(tab.getAttribute('data-year'), 10);
+      state.allYearsStack = false;
+      syncAllUI();
+    });
+
+    // View Mode Segmented Buttons
+    document.getElementById('btn-view-stack').addEventListener('click', () => {
+      state.allYearsStack = true;
+      syncAllUI();
+    });
+
+    document.getElementById('btn-view-single').addEventListener('click', () => {
+      state.allYearsStack = false;
+      syncAllUI();
+    });
+
+    // Text Mask Highlight Toggle
+    document.getElementById('btn-mask-toggle').addEventListener('click', () => {
+      state.highlightMask = !state.highlightMask;
+      const indicator = document.getElementById('mask-indicator');
+      indicator.style.backgroundColor = state.highlightMask ? 'var(--accent-emphasis)' : 'var(--text-muted)';
+      document.querySelectorAll('.contrib-matrix-wrapper').forEach(el => {
+        el.classList.toggle('highlight-mask', state.highlightMask);
+      });
+    });
+
+    // Theme Toggle (GitHub Dark / Light)
+    document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      const isDark = state.theme === 'dark';
+      document.getElementById('theme-label').textContent = isDark ? 'GitHub Dark' : 'GitHub Light';
+      document.getElementById('icon-moon').classList.toggle('hidden', !isDark);
+      document.getElementById('icon-sun').classList.toggle('hidden', isDark);
+    });
+
+    // Sliders: Noise Probability & Painted Year Background Noise
+    const sliderNoiseChance = document.getElementById('slider-noise-chance');
+    sliderNoiseChance.addEventListener('input', (e) => {
+      const pct = parseInt(e.target.value, 10);
+      state.noiseChance = pct / 100;
+      document.getElementById('val-noise-chance').textContent = `${pct}% (${state.noiseChance.toFixed(2)})`;
+      renderGraphs();
+      updateCLICommand();
+    });
+
+    const sliderBgNoise = document.getElementById('slider-bg-noise');
+    sliderBgNoise.addEventListener('input', (e) => {
+      const pct = parseInt(e.target.value, 10);
+      state.paintedBgNoiseChance = pct / 100;
+      document.getElementById('val-bg-noise').textContent = `${pct}% (${state.paintedBgNoiseChance.toFixed(2)})`;
+      renderGraphs();
+    });
+
+    // Number Inputs: Noise Commits Min/Max & Text Commits Min/Max
+    const inputNoiseMin = document.getElementById('input-noise-min');
+    const inputNoiseMax = document.getElementById('input-noise-max');
+    const inputTextMin = document.getElementById('input-text-min');
+    const inputTextMax = document.getElementById('input-text-max');
+
+    function syncCommitRanges() {
+      let nMin = Math.max(1, parseInt(inputNoiseMin.value, 10) || 1);
+      let nMax = Math.max(nMin, parseInt(inputNoiseMax.value, 10) || nMin);
+      inputNoiseMin.value = nMin;
+      inputNoiseMax.value = nMax;
+      state.noiseCommitsMin = nMin;
+      state.noiseCommitsMax = nMax;
+
+      let tMin = Math.max(1, parseInt(inputTextMin.value, 10) || 1);
+      let tMax = Math.max(tMin, parseInt(inputTextMax.value, 10) || tMin);
+      inputTextMin.value = tMin;
+      inputTextMax.value = tMax;
+      state.textCommitsMin = tMin;
+      state.textCommitsMax = tMax;
+
+      renderGraphs();
+      updateCLICommand();
+    }
+
+    [inputNoiseMin, inputNoiseMax, inputTextMin, inputTextMax].forEach(el => {
+      el.addEventListener('change', syncCommitRanges);
+      el.addEventListener('input', syncCommitRanges);
+    });
+
+    // Re-roll Noise Seed
+    document.getElementById('btn-reroll-noise').addEventListener('click', () => {
+      state.noiseSeed += 1;
+      document.getElementById('seed-badge').textContent = `#${state.noiseSeed}`;
+      renderGraphs();
+    });
+
+    // Reset Defaults
+    document.getElementById('btn-reset-defaults').addEventListener('click', () => {
+      state.availableYears = [...DEFAULT_YEARS];
+      state.paints = [
+        { year: 2025, text: 'HELLO' },
+        { year: 2024, text: 'teKha' },
+        { year: 2023, text: 'CODE' },
+      ];
+      state.noiseYears = new Set(DEFAULT_YEARS);
+      state.font = 'block';
+      state.selectedYear = 2024;
+      state.allYearsStack = true;
+      state.noiseChance = 0.35;
+      state.paintedBgNoiseChance = 0.05;
+      state.noiseCommitsMin = 1;
+      state.noiseCommitsMax = 6;
+      state.textCommitsMin = 6;
+      state.textCommitsMax = 12;
+      state.noiseSeed = 1;
+      state.customColors = {};
+
+      sliderNoiseChance.value = 35;
+      document.getElementById('val-noise-chance').textContent = '35% (0.35)';
+      sliderBgNoise.value = 5;
+      document.getElementById('val-bg-noise').textContent = '5% (0.05)';
+      inputNoiseMin.value = 1;
+      inputNoiseMax.value = 6;
+      inputTextMin.value = 6;
+      inputTextMax.value = 12;
+      document.getElementById('seed-badge').textContent = '#1';
+
+      syncAllUI();
+    });
+
+    // CLI Mode Tabs
+    const cliTabPreview = document.getElementById('cli-tab-preview');
+    const cliTabGenerate = document.getElementById('cli-tab-generate');
+
+    cliTabPreview.addEventListener('click', () => {
+      state.cliMode = 'preview';
+      cliTabPreview.style.backgroundColor = 'var(--accent-primary)';
+      cliTabPreview.style.color = '#ffffff';
+      cliTabGenerate.style.backgroundColor = 'transparent';
+      cliTabGenerate.style.color = 'var(--text-secondary)';
+      updateCLICommand();
+    });
+
+    cliTabGenerate.addEventListener('click', () => {
+      state.cliMode = 'generate';
+      cliTabGenerate.style.backgroundColor = 'var(--accent-primary)';
+      cliTabGenerate.style.color = '#ffffff';
+      cliTabPreview.style.backgroundColor = 'transparent';
+      cliTabPreview.style.color = 'var(--text-secondary)';
+      updateCLICommand();
+    });
+
+    /**
+     * Export the visible art as a generate.js-compatible pattern JSON file.
+     * Every non-empty cell is written so the original green levels are kept.
+     */
+    function buildArtJSON() {
+      const paints = [];
+      const textPaintSet = new Set(state.paints.map(p => p.year));
+
+      for (const year of [...state.availableYears].sort((a, b) => a - b)) {
+        const yearData = computeYearData(year);
+        const cells = {};
+        for (const item of yearData.cellMap.values()) {
+          if (item.level > 0) cells[item.key] = item.level;
+        }
+        if (Object.keys(cells).length > 0) {
+          paints.push({ year, cells });
+        }
+      }
+
+      return {
+        version: 1,
+        font: state.font,
+        noiseSeed: state.noiseSeed,
+        textPaints: state.paints.map(p => ({ year: p.year, text: p.text })),
+        noiseYears: state.availableYears
+          .filter(y => !textPaintSet.has(y) && state.noiseYears.has(y))
+          .sort((a, b) => a - b),
+        customColorCells: Object.fromEntries(
+          Object.entries(state.customColors)
+            .map(([year, map]) => [year, { ...map }])
+            .filter(([, map]) => Object.keys(map).length > 0)
+        ),
+        paints,
+      };
+    }
+
+    function exportArtJSON() {
+      const json = JSON.stringify(buildArtJSON(), null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `github-graph-art-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      return json;
+    }
+
+    window.exportArtJSON = exportArtJSON;
+    window.getArtJSON = buildArtJSON;
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        exportArtJSON();
+      }
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      exportArtJSON();
+      const label = document.getElementById('export-btn-text');
+      label.textContent = 'Exported!';
+      setTimeout(() => {
+        label.textContent = 'Export JSON';
+      }, 1400);
+    });
+
+    // Copy CLI Command (using document.execCommand('copy') for iframe compatibility)
+    document.getElementById('btn-copy-cli').addEventListener('click', (e) => {
+      const textToCopy = e.shiftKey
+        ? JSON.stringify(buildArtJSON(), null, 2)
+        : document.getElementById('cli-command-output').textContent;
+      const tempTextarea = document.createElement('textarea');
+      tempTextarea.value = textToCopy;
+      tempTextarea.style.position = 'fixed';
+      tempTextarea.style.left = '-9999px';
+      document.body.appendChild(tempTextarea);
+      tempTextarea.select();
+      try {
+        document.execCommand('copy');
+        const label = document.getElementById('copy-btn-text');
+        label.textContent = e.shiftKey ? 'JSON Copied!' : 'Copied!';
+        setTimeout(() => {
+          label.textContent = 'Copy Command';
+        }, 1600);
+      } catch (err) {
+        console.error('Failed to copy CLI command:', err);
+      }
+      document.body.removeChild(tempTextarea);
+    });
+
+    /**
+     * ==========================================================================
+     * 8. INITIALIZATION
+     * ==========================================================================
+     */
+    console.info('art_preview: click/drag cells to color, Shift+click or right-click to erase, Ctrl+S to export JSON.');
+    renderFontMiniPreviews();
+    syncAllUI();
+  </script>
+</body>
+</html>
