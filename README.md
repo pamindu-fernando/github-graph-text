@@ -28,18 +28,10 @@ node generate.js --text "HELLO" --year 2024 --name "Your Name" --email "you@exam
 
 ## Preview UI
 
-Open `preview.html` (or `preview_UI.html`) in a browser to preview or manually paint contribution grids.
+Open `art_preview.html` in a browser to preview and color multi-year contribution graphs.
 
-- Type text, pick year/font, and click **Apply Text**
-- **Add Year** to paint multiple years; click a year tab to switch, double-click to remove
-- Manually paint/erase cells with different green levels (click and drag)
-- **Clear** resets the active year, **Download pattern.json** exports all painted years
-- The "Generated code" panel shows pattern JSON and `generate.js` commands
-
-### Contribution Art Studio
-
-Open `art_preview.html` for the multi-year graph preview with click-to-color cells.
-
+- Type text directly in the painted-year input rows
+- Add/remove painted years and switch between all-years and single-year views
 - Click a cell to cycle green levels `1-4`; Alt+click cycles backwards
 - Drag to paint multiple cells; Shift+click or right-click erases a cell
 - **Export JSON** downloads the current graph as a `generate.js --pattern-file` pattern
