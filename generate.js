@@ -37,6 +37,7 @@ function parseArgs(argv) {
     else if (a === '--text-commits-max') opts.textCommitsMax = parseInt(args[++i], 10);
     else if (a === '--noise-chance') opts.noiseChance = parseFloat(args[++i]);
     else if (a === '--font') opts.font = args[++i];
+    else if (a === '--paint') { opts.paints = opts.paints || []; opts.paints.push(args[++i]); }
     else {
       console.error(`Unknown arg: ${a}`);
       opts.help = true;
@@ -53,6 +54,7 @@ Options:
   --preview                 Print the contribution-grid preview, do not create commits
   --text "HELLO"            Text to paint in TEXT_YEAR (default: "${TEXT}")
   --year 2024               Year to paint text (default: ${TEXT_YEAR})
+  --paint 2024:HELLO         Paint text in a specific year (repeatable for multiple years)
   --noise-years 2018,2019   Comma-separated years for random noise (default: ${NOISE_YEARS.join(',')})
   --name "Your Name"        Git author name
   --email "you@email.com"   Git author email (must be on your GitHub account)
@@ -69,8 +71,8 @@ Fonts:
 
 Examples:
   node generate.js --preview --text "HELLO" --year 2024 --font simple
-  node generate.js --preview --text "TEKHA" --year 2024 --font bold
-  node generate.js --text "DEV" --year 2024 --name "me" --email "me@example.com"
+  node generate.js --preview --paint 2024:TEKHA --paint 2023:CODE --font simple
+  node generate.js --paint 2024:HELLO --paint 2022:WORLD --name "me" --email "me@example.com"
 `);
 }
 
@@ -277,6 +279,30 @@ if (CLI.font !== undefined) {
   FONT = FONTS[f];
 }
 
+let PAINTS = [];
+if (CLI.paints && CLI.paints.length > 0) {
+  for (const p of CLI.paints) {
+    const idx = p.indexOf(':');
+    if (idx === -1) {
+      console.error(`Invalid --paint value: ${JSON.stringify(p)}. Expected format YEAR:TEXT, e.g. 2024:HELLO`);
+      process.exit(1);
+    }
+    const year = parseInt(p.slice(0, idx), 10);
+    const text = p.slice(idx + 1);
+    if (!Number.isInteger(year) || !text) {
+      console.error(`Invalid --paint value: ${JSON.stringify(p)}. Expected format YEAR:TEXT, e.g. 2024:HELLO`);
+      process.exit(1);
+    }
+    PAINTS.push({ year, text });
+  }
+} else {
+  PAINTS = [{ year: TEXT_YEAR, text: TEXT }];
+}
+
+// Avoid painting noise over text years unless explicitly requested
+const paintedYearSet = new Set(PAINTS.map(p => p.year));
+NOISE_YEARS = NOISE_YEARS.filter(y => !paintedYearSet.has(y));
+
 function git(cmd) {
   return execSync(cmd, { cwd: REPO, stdio: 'pipe', encoding: 'utf8' });
 }
@@ -417,7 +443,7 @@ function randInt(min, max) {
 function generate() {
   console.log(`Repo: ${REPO}`);
   console.log(`Author: ${GIT_NAME} <${GIT_EMAIL}>`);
-  console.log(`Text year: ${TEXT_YEAR}, text: ${TEXT}`);
+  console.log(`Paints: ${PAINTS.map(p => `${p.year}:"${p.text}"`).join(', ')}`);
   console.log(`Noise years: ${NOISE_YEARS.join(', ')}`);
 
   // Ensure git identity in repo (local)
@@ -446,12 +472,12 @@ function generate() {
     console.log(`  ${year}: ${yearCommits} commits`);
   }
 
-  // 2) Text year
-  {
-    const year = TEXT_YEAR;
+  // 2) Painted years (text)
+  for (const paint of PAINTS) {
+    const { year, text } = paint;
     const { cells } = getYearGrid(year);
-    const { painted } = getTextCells(year, TEXT);
-    console.log(`\nGenerating ${year} with text "${TEXT}" (${painted.size} painted cells)...`);
+    const { painted } = getTextCells(year, text);
+    console.log(`\nGenerating ${year} with text "${text}" (${painted.size} painted cells)...`);
     let yearCommits = 0;
     for (const cell of cells) {
       const isPainted = painted.has(cell.key);
@@ -460,7 +486,7 @@ function generate() {
         for (let i = 0; i < n; i++) {
           const d = new Date(cell.date.getTime());
           d.setUTCHours(9 + randInt(0, 10), randInt(0, 59), randInt(0, 59));
-          makeCommit(d, `feat: ${TEXT} ${cell.key} #${i + 1}`);
+          makeCommit(d, `feat: ${text} ${cell.key} #${i + 1}`);
           yearCommits++;
           total++;
         }
@@ -487,7 +513,7 @@ function generate() {
 
 // CLI entry
 if (CLI.preview) {
-  previewYear(TEXT_YEAR, TEXT);
+  for (const p of PAINTS) previewYear(p.year, p.text);
   for (const y of NOISE_YEARS) {
     const { cells } = getYearGrid(y);
     console.log(`${y}: ${cells.length} days`);

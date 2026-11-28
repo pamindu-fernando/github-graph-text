@@ -32,6 +32,7 @@ node generate.js --text "HELLO" --year 2024 --name "Your Name" --email "you@exam
 --preview                 Print the contribution-grid preview, do not create commits
 --text "HELLO"            Text to paint in TEXT_YEAR (default: "teKha")
 --year 2024               Year to paint text (default: 2024)
+--paint 2024:HELLO         Paint text in a specific year (repeatable for multiple years/texts)
 --noise-years 2018,2019   Comma-separated years for random noise
 --name "Your Name"        Git author name
 --email "you@email.com"   Git author email (must be on your GitHub account)
@@ -40,6 +41,15 @@ node generate.js --text "HELLO" --year 2024 --name "Your Name" --email "you@exam
 --text-commits-max N      Max commits per painted cell (default: 12)
 --noise-chance 0.35       Probability a noise day gets commits (default: 0.35)
 -h, --help                Show help
+```
+
+## Multiple years / multiple texts
+
+Use `--paint` multiple times. Painted years are automatically excluded from noise:
+
+```powershell
+node generate.js --preview --paint 2024:TEKHA --paint 2023:CODE --font simple
+node generate.js --paint 2024:HELLO --paint 2022:WORLD --name "me" --email "me@example.com"
 ```
 
 ## Fonts
