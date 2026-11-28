@@ -35,10 +35,22 @@ node generate.js --text "HELLO" --year 2024 --name "Your Name" --email "you@exam
 --noise-years 2018,2019   Comma-separated years for random noise
 --name "Your Name"        Git author name
 --email "you@email.com"   Git author email (must be on your GitHub account)
+--font block              Font: block (default), simple, bold
 --text-commits-min N      Min commits per painted cell (default: 6)
 --text-commits-max N      Max commits per painted cell (default: 12)
 --noise-chance 0.35       Probability a noise day gets commits (default: 0.35)
 -h, --help                Show help
+```
+
+## Fonts
+
+- `block` (default) - mixed case, variable width
+- `simple` - clean all-caps/simple shapes, 3-wide, very readable
+- `bold` - thicker/heavier caps, strong visibility
+
+```powershell
+node generate.js --preview --text "TEKHA" --year 2024 --font simple
+node generate.js --preview --text "TEKHA" --year 2024 --font bold
 ```
 
 ## Supported characters
